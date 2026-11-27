@@ -610,39 +610,34 @@ function buildWorld(seed) {
   WORLD = new THREE.Group(); scene.add(WORLD);
   palms.length = 0;
 
-  // остров: полярная сетка с цветами в вершинах
-  const AS = 200, RF = [];
-  for (let i = 0; i <= 26; i++) RF.push(0.8 * (i / 26));
-  for (let i = 1; i <= 24; i++) RF.push(0.8 + 0.25 * (i / 24));
-  for (let i = 1; i <= 8; i++) RF.push(1.05 + 0.35 * (i / 8));
-  const pos = [], col = [], idx = [];
+  // остров: ровная квадратная сетка (полярная давала «лучи» от центра)
   const cSand = new THREE.Color('#f2d896'), cSand2 = new THREE.Color('#e8c983'), cWet = new THREE.Color('#cfa868'),
     cDeep = new THREE.Color('#5aa7a8'), cG1 = new THREE.Color('#79c24f'), cG2 = new THREE.Color('#5aa63d'), c = new THREE.Color();
-  pos.push(0, heightF(0, 0, 0), 0); c.copy(cG1); col.push(c.r, c.g, c.b);
-  for (let ri = 1; ri < RF.length; ri++) {
-    for (let ai = 0; ai < AS; ai++) {
-      const a = ai / AS * TAU, R = islandR(a), f = RF[ri];
-      const x = Math.cos(a) * R * f, y = Math.sin(a) * R * f;
-      const h = heightF(f, x, y) + (f < 0.98 ? (hash2(x, y) - 0.5) * 0.04 : 0);
-      pos.push(x * S, h, y * S);
-      const n = vnoise(x * 0.03, y * 0.03);
-      c.copy(cSand).lerp(cSand2, n);
-      if (f > 0.92) c.lerp(cWet, smooth(clamp((f - 0.92) / 0.08, 0, 1)));
-      if (f > 1.0) c.copy(cWet).lerp(cDeep, smooth(clamp((f - 1.0) / 0.25, 0, 1)));
-      const g = grassAmt(f, x, y);
-      if (g > 0) { const gc = cG1.clone().lerp(cG2, vnoise(x * 0.02 + 5, y * 0.02)); c.lerp(gc, g); }
-      col.push(c.r, c.g, c.b);
-    }
+  const EXT = ISL.R * 1.45, STEP = 14;           // шаг сетки в игровых единицах (~0.35 м)
+  const NG = Math.ceil(EXT * 2 / STEP) + 1;
+  const pos = new Float32Array(NG * NG * 3), col = new Float32Array(NG * NG * 3), idx = [];
+  for (let j = 0; j < NG; j++) for (let i = 0; i < NG; i++) {
+    // лёгкий сдвиг каждой второй строки — треугольники ровнее, без полос
+    const x = -EXT + i * STEP + (j & 1 ? STEP / 2 : 0), y = -EXT + j * STEP;
+    const a = Math.atan2(y, x), f = Math.hypot(x, y) / islandR(a);
+    const h = heightF(f, x, y) + (f < 0.98 ? (hash2(x, y) - 0.5) * 0.03 : 0);
+    const k = (j * NG + i) * 3;
+    pos[k] = x * S; pos[k + 1] = h; pos[k + 2] = y * S;
+    const n = vnoise(x * 0.03, y * 0.03);
+    c.copy(cSand).lerp(cSand2, n);
+    if (f > 0.92) c.lerp(cWet, smooth(clamp((f - 0.92) / 0.08, 0, 1)));
+    if (f > 1.0) c.copy(cWet).lerp(cDeep, smooth(clamp((f - 1.0) / 0.25, 0, 1)));
+    const g = grassAmt(f, x, y);
+    if (g > 0) { const gc = cG1.clone().lerp(cG2, vnoise(x * 0.02 + 5, y * 0.02)); c.lerp(gc, g); }
+    col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
   }
-  const V = (ri, ai) => ri === 0 ? 0 : 1 + (ri - 1) * AS + (ai % AS);
-  for (let ai = 0; ai < AS; ai++) idx.push(0, V(1, ai + 1), V(1, ai));
-  for (let ri = 1; ri < RF.length - 1; ri++) for (let ai = 0; ai < AS; ai++) {
-    const a = V(ri, ai), b = V(ri, ai + 1), c2 = V(ri + 1, ai), d = V(ri + 1, ai + 1);
-    idx.push(a, b, c2, b, d, c2);
+  for (let j = 0; j < NG - 1; j++) for (let i = 0; i < NG - 1; i++) {
+    const a = j * NG + i, b = a + 1, c2 = a + NG, d = c2 + 1;
+    if (j & 1) idx.push(a, c2, d, a, d, b); else idx.push(a, c2, b, b, c2, d);
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geo.setIndex(idx); geo.computeVertexNormals();
   const isl = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true }));
   isl.receiveShadow = true; isl.userData.own = true; WORLD.add(isl);
