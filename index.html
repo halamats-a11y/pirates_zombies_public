@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Пираты против зомби — 3D-тест</title>
+<title>Пираты против зомби</title>
 <style>
   html,body{margin:0;height:100%;background:#16577e;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#fff}
@@ -58,6 +58,51 @@
   .hint b{display:block;margin-top:4px;color:#8a2a0a}
   .load{height:12px;border-radius:7px;background:rgba(122,74,30,.25);overflow:hidden;margin:14px 0 4px}
   .load i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8a3d,#e0481c)}
+  /* ----- порт ----- */
+  #goldp{left:12px;top:max(12px,env(safe-area-inset-top));padding:7px 14px 7px 9px;display:none;align-items:center;gap:8px;font-weight:900;font-size:19px;text-shadow:0 2px 2px rgba(0,0,0,.5)}
+  #goldp svg{width:26px;height:26px}
+  #portui{left:0;right:0;bottom:calc(18px + env(safe-area-inset-bottom));display:none;justify-content:center;gap:12px}
+  .pbtn{pointer-events:auto;padding:14px 22px;border:0;border-radius:14px;font-family:inherit;font-size:17px;font-weight:900;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,#ff8a3d,#e0481c 60%,#b8320f);box-shadow:0 5px 0 #7a1d06,0 10px 20px rgba(0,0,0,.3);text-transform:uppercase;letter-spacing:1px;text-shadow:0 2px 2px rgba(0,0,0,.35)}
+  .pbtn.blue{background:linear-gradient(180deg,#5ab8ff,#1f7fd0 60%,#145e9e);box-shadow:0 5px 0 #0b3a66,0 10px 20px rgba(0,0,0,.3)}
+  .pbtn:active{transform:translateY(3px)}
+  .plabel{position:fixed;transform:translate(-50%,-100%);padding:6px 12px;border-radius:12px;font-weight:900;font-size:14px;white-space:nowrap;cursor:pointer;
+    background:#fffaf0;color:#5a2a08;box-shadow:0 3px 8px rgba(0,0,0,.35);z-index:2;display:none;border:2px solid #e9c98a}
+  .plabel small{display:block;font-size:11px;font-weight:700;color:#8a5a2a}
+  .plabel:after{content:"";position:absolute;left:50%;bottom:-8px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:#fffaf0}
+  .card.wide{max-width:560px;width:92vw;max-height:90vh;overflow:auto;padding:14px 14px 16px;box-sizing:border-box}
+  .card .gold{display:inline-flex;align-items:center;gap:6px;font-weight:900;font-size:17px;color:#8a5200}
+  .card .gold svg{width:20px;height:20px}
+  .tabs{display:flex;gap:6px;margin:10px 0 4px}
+  .tab{flex:1;padding:9px 0;border-radius:10px;border:2px solid #7a4a1e;background:transparent;font-weight:900;color:#5a2a08;font-family:inherit;font-size:14px;cursor:pointer}
+  .tab.on{background:#7a4a1e;color:#ffe9b8}
+  .item{display:flex;align-items:center;gap:10px;background:rgba(122,74,30,.13);border-radius:12px;padding:7px;margin:6px 0;text-align:left}
+  .item img{width:62px;height:62px;flex:none;background:radial-gradient(circle,#fff7de,#e2c084);border-radius:10px}
+  .item .nm{font-weight:900;font-size:15px}
+  .item .st{font-size:12px;font-weight:700;opacity:.8;margin-top:2px;line-height:1.35}
+  .item .st b{color:#2f7a1e}
+  .ibtn{margin-left:auto;flex:none;min-width:96px;padding:10px 8px;border:0;border-radius:10px;font-family:inherit;font-weight:900;font-size:13px;color:#fff;cursor:pointer;
+    background:linear-gradient(180deg,#ff8a3d,#d8441a);box-shadow:0 3px 0 #7a1d06}
+  .ibtn.take{background:linear-gradient(180deg,#5ab8ff,#1f7fd0);box-shadow:0 3px 0 #0b3a66}
+  .ibtn.eq{background:#6e8a3a;box-shadow:0 3px 0 #3d5218;cursor:default}
+  .ibtn.off{background:#b39c7c;box-shadow:0 3px 0 #7a6448;cursor:default}
+  .btn.sec{background:linear-gradient(180deg,#a5865c,#7a5a32 60%,#5e4322);box-shadow:0 5px 0 #3a2810,0 10px 20px rgba(0,0,0,.3)}
+  .btn.off{filter:grayscale(.8);opacity:.7;cursor:default}
+  .mapsvg{width:100%;height:auto;display:block;border-radius:12px;margin-top:8px;box-shadow:inset 0 0 0 2px #7a4a1e}
+  .mapsvg .isl{cursor:pointer}
+  .islinfo{background:rgba(122,74,30,.13);border-radius:12px;padding:8px 12px;margin-top:8px;text-align:left}
+  .islinfo .t{display:flex;justify-content:space-between;align-items:baseline;font-weight:900;font-size:17px;color:#5a2a08}
+  .islinfo .t span{color:#b8320f;font-size:15px;letter-spacing:2px}
+  .islinfo p{margin:4px 0;font-size:14px}
+  .islinfo .row{display:flex;justify-content:space-between;font-size:13px;font-weight:700;padding:2px 0}
+  #rum{right:22px;bottom:calc(26px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;pointer-events:auto;display:none;cursor:pointer;
+    align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#6a4a2a,#2a1a0e);border:3px solid #ffd890;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+  #rum.touch{right:132px}
+  #rum svg{width:36px;height:36px}
+  #rum span{position:absolute;bottom:-20px;font-weight:900;font-size:12px;text-shadow:0 2px 3px #000;white-space:nowrap}
+  #fade{position:fixed;inset:0;background:#0b2a40;z-index:6;opacity:0;pointer-events:none;transition:opacity .35s;display:flex;align-items:center;justify-content:center;
+    font-family:Georgia,"Times New Roman",serif;font-size:clamp(22px,6vw,34px);font-weight:900;color:#ffe6a8;text-shadow:0 3px 0 #6b3a10}
+  #fade.on{opacity:1;pointer-events:auto}
 </style>
 </head>
 <body>
@@ -73,13 +118,18 @@
 <div id="banner" class="ui"></div>
 <div id="joy" class="ui"><div id="knob"></div></div>
 <button id="saber" class="ui"><svg viewBox="0 0 64 64"><path d="M50 6c2 0 6 2 6 5L24 44l-5-5z" fill="#e8eef4" stroke="#2a1a0e" stroke-width="2"/><path d="M17 37l10 10-4 3-9-9z" fill="#e2b04a" stroke="#2a1a0e" stroke-width="2"/><path d="M15 45l-7 8 3 3 8-7z" fill="#7a4a1e" stroke="#2a1a0e" stroke-width="2"/></svg><span>САБЛЯ</span></button>
-<div id="ov"><div class="card"><h1>Пираты против зомби</h1><h2>3D-тест</h2><p>Грузим остров...</p><div class="load"><i id="loadbar"></i></div></div></div>
+<div id="goldp" class="ui panel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#ffcc33" stroke="#8a5200" stroke-width="2"/><circle cx="12" cy="12" r="6" fill="none" stroke="#c98a10" stroke-width="1.6"/><path d="M12 8.5v7" stroke="#8a5200" stroke-width="2" stroke-linecap="round"/></svg><span id="goldn">0</span></div>
+<div id="portui" class="ui"><button class="pbtn" id="bshop">Лавка</button><button class="pbtn blue" id="bmap">Карта островов</button></div>
+<button id="rum" class="ui"><svg viewBox="0 0 40 40"><path d="M16 4h8v7c0 2 6 5 6 12v11c0 2-1 3-3 3H13c-2 0-3-1-3-3V23c0-7 6-10 6-12z" fill="#6a3a12" stroke="#ffd890" stroke-width="2"/><rect x="15" y="2" width="10" height="5" rx="1.5" fill="#c98a4a"/><rect x="12.5" y="22" width="15" height="8" rx="2" fill="#f2e2b8"/></svg><span id="rumn">Ром</span></button>
+<div id="fade"></div>
+<div id="ov"><div class="card"><h1>Пираты против зомби</h1><p>Грузим порт...</p><div class="load"><i id="loadbar"></i></div></div></div>
 
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 <script type="module">
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ================== База ==================
 const TAU = Math.PI * 2;
@@ -185,13 +235,45 @@ function genObstacles(seed) {
   }
 }
 
+// ================== Сохранение, вещи, острова ==================
+const SAVE_KEY = 'pz3d_save_v1';
+const SAVE = Object.assign({ gold: 0, own: ['cutlass', 'pistol', 'none'], saber: 'cutlass', gun: 'pistol', armor: 'none', rum: 0, won: [false, false, false], seenPort: false },
+  (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch (e) { return {}; } })());
+function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SAVE)); } catch (e) {} }
+const SABERS = {
+  cutlass: { name: 'Абордажная сабля', model: 'Weapon_Cutlass', price: 0, dmg: 55, range: 80, cd: 0.42, desc: 'Старая, но надёжная' },
+  cleaver: { name: 'Тесак', model: 'Weapon_Sword_2', price: 300, dmg: 85, range: 86, cd: 0.42, desc: 'Тяжёлый клинок, рубит с одного-двух ударов' },
+  axe: { name: 'Абордажный топор', model: 'Weapon_Axe', price: 900, dmg: 135, range: 96, cd: 0.5, desc: 'Медленнее, зато бьёт дальше и сильнее' },
+};
+const GUNS = {
+  pistol: { name: 'Кремнёвый пистолет', model: 'Weapon_Pistol', price: 0, dmg: 100, reload: 1.25, mag: 1, pierce: 0, sc: 0.55, desc: 'Один выстрел — и заряжай' },
+  double: { name: 'Двуствольный пистолет', model: 'Weapon_DoubleShotgun', price: 500, dmg: 100, reload: 1.5, mag: 2, pierce: 0, sc: 0.5, desc: 'Два выстрела подряд' },
+  musket: { name: 'Мушкет', model: 'Weapon_Rifle', price: 1300, dmg: 170, reload: 1.4, mag: 1, pierce: 2, sc: 0.36, desc: 'Пуля прошивает до трёх зомби' },
+};
+const ARMORS = {
+  none: { name: 'Рубаха', price: 0, hp: 0, desc: 'Без брони' },
+  vest: { name: 'Кожаный жилет', price: 250, hp: 30, desc: 'Укусы не так страшны' },
+  coat: { name: 'Капитанский камзол', price: 700, hp: 70, desc: 'Толстое сукно с железными пластинами' },
+};
+const RUM = { name: 'Бутылка рома', model: 'Prop_Bottle_1', price: 40, heal: 50, max: 3 };
+const ISLES = [
+  { name: 'Черепаший остров', shape: 1205, R: 720, waves: [8, 11, 14], zhp: 100, spd: 1.25, bite: 12, fat: 0, gold: 1, stars: 1, mood: 'day',
+    desc: 'Тихий остров для разминки. Три волны зомби и клад под крестиком.', mx: 92, my: 118, mr: 25 },
+  { name: 'Туманный остров', shape: 77031, R: 760, waves: [9, 12, 16], zhp: 160, spd: 1.3, bite: 16, fat: 0.2, gold: 1.8, stars: 2, mood: 'fog',
+    desc: 'Густой туман. Зомби крепче и быстрее, попадаются толстяки.', mx: 190, my: 150, mr: 29 },
+  { name: 'Проклятый остров', shape: 4242, R: 820, waves: [10, 13, 16, 20], zhp: 200, spd: 1.32, bite: 18, fat: 0.3, gold: 3, stars: 3, mood: 'dusk',
+    desc: 'Здесь даже попугай молчит. Четыре волны и много толстяков.', mx: 262, my: 62, mr: 33 },
+];
+let ISLE_I = 0, ISLE = ISLES[0];
+let MODE = 'port';
+
 // ================== Состояние игры ==================
-const WAVES = [6, 9, 12];
 const BODY = 0;
 let G = null;
-function newGame(seed) {
+function newGame(seed, idx = ISLE_I) {
+  ISLE_I = idx; ISLE = ISLES[idx]; ISL.R = ISLE.R;
   SEED = seed;
-  genIsland(seed);
+  genIsland(ISLE.shape);
   const sa = Math.PI / 2 + (mulberry(seed + 3)() - 0.5) * 0.5;
   const sr = islandR(sa);
   START = { x: Math.cos(sa) * (sr - 80), y: Math.sin(sa) * (sr - 80) };
@@ -199,8 +281,11 @@ function newGame(seed) {
   genObstacles(seed);
   G = {
     state: 'intro', t: 0, wave: 0, waveT: 0, toSpawn: 0, spawnT: 0,
-    P: { x: START.x, y: START.y, r: 18, hp: 100, max: 100, aim: -Math.PI / 2, loaded: true, reload: 0, RELOAD: 1.25,
+    P: { x: START.x, y: START.y, r: 18, hp: 100 + ARMORS[SAVE.armor].hp, max: 100 + ARMORS[SAVE.armor].hp, aim: -Math.PI / 2, loaded: true, reload: 0, RELOAD: GUNS[SAVE.gun].reload,
+      ammo: GUNS[SAVE.gun].mag, mag: GUNS[SAVE.gun].mag, gdmg: GUNS[SAVE.gun].dmg, pierce: GUNS[SAVE.gun].pierce,
+      sdmg: SABERS[SAVE.saber].dmg, srange: SABERS[SAVE.saber].range, scd: SABERS[SAVE.saber].cd,
       saberCd: 0, swing: 0, swingDir: 0, hurt: 0, walk: 0, moving: false, flash: 0, kick: 0 },
+    waves: ISLE.waves.slice(), bounty: 0,
     zs: [], bullets: [], parts: [], decals: [], corpses: [], texts: [],
     chest: null, gold: 0,
     kills: 0, shots: 0, hits: 0, time: 0,
@@ -210,6 +295,7 @@ function newGame(seed) {
   };
   window.G = G;
   buildWorld(seed);
+  setMood(ISLE.mood);
 }
 
 // ================== Попугай ==================
@@ -226,7 +312,8 @@ const keys = {};
 addEventListener('keydown', e => {
   if (e.repeat && keys[e.code]) return;
   keys[e.code] = true;
-  if (e.code === 'Space') { e.preventDefault(); if (G && (G.state === 'fight' || G.state === 'chest')) saber(); }
+  if (e.code === 'Space') { e.preventDefault(); if (MODE === 'island' && G && (G.state === 'fight' || G.state === 'chest')) saber(); }
+  if ((e.code === 'KeyQ' || e.code === 'KeyE') && MODE === 'island') useRum();
   if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -238,6 +325,7 @@ const mouseScr = { x: 0, y: 0, has: false };
 
 cv.addEventListener('pointerdown', e => {
   audioInit();
+  if (MODE === 'port') { portClick(e.clientX, e.clientY); return; }
   if (!G || (G.state !== 'fight' && G.state !== 'chest')) return;
   e.preventDefault();
   if (e.pointerType === 'mouse') {
@@ -275,9 +363,10 @@ addEventListener('blur', releaseAll);
 addEventListener('pagehide', releaseAll);
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 
-function setTouch(v) { touchMode = v; $('saber').style.display = v ? 'flex' : 'none'; }
+function setTouch(v) { touchMode = v; $('saber').style.display = v && MODE === 'island' ? 'flex' : 'none'; $('rum').classList.toggle('touch', v); }
 if (IS_TOUCH) setTouch(true);
 $('saber').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); setTouch(true); if (G && (G.state === 'fight' || G.state === 'chest')) saber(true); });
+$('rum').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); useRum(); });
 $('mute').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); audioInit(); toggleMute(); });
 function toggleMute() { muted = !muted; $('mutewave').style.display = muted ? 'none' : ''; }
 
@@ -299,11 +388,12 @@ function shootAt(wx, wy, assist = false) {
   }
   P.aim = a;
   if (!P.loaded) { sfxEmpty(); if (Math.random() < 0.35) say('Перезаряжаю!'); return; }
-  P.loaded = false; P.reload = P.RELOAD; P.flash = 0.07; P.kick = 1;
+  P.ammo--; P.loaded = P.ammo > 0; if (!P.loaded) P.reload = P.RELOAD;
+  P.flash = 0.07; P.kick = 1;
   G.shots++;
-  sfxShot(); sfxRamrod(0.35); sfxRamrod(0.65);
+  sfxShot(); if (!P.loaded) { sfxRamrod(0.35); sfxRamrod(0.65); }
   const mx = bx + Math.cos(a) * 34, my = by + Math.sin(a) * 34;
-  G.bullets.push({ x: mx, y: my, vx: Math.cos(a) * 1100, vy: Math.sin(a) * 1100, life: 0.6 });
+  G.bullets.push({ x: mx, y: my, vx: Math.cos(a) * 1100, vy: Math.sin(a) * 1100, life: 0.6, dmg: P.gdmg, pierce: P.pierce, hit: [] });
   for (let i = 0; i < 8; i++) G.parts.push({ x: mx, y: my, vx: Math.cos(a) * rnd(20, 90) + rnd(-30, 30), vy: Math.sin(a) * rnd(20, 90) + rnd(-30, 30),
     life: rnd(0.5, 1.1), max: 1.1, type: 'smoke', size: rnd(4, 8) });
   for (let i = 0; i < 6; i++) G.parts.push({ x: mx, y: my, vx: Math.cos(a + rnd(-0.5, 0.5)) * rnd(150, 320), vy: Math.sin(a + rnd(-0.5, 0.5)) * rnd(150, 320),
@@ -315,18 +405,18 @@ function saber(assist = false) {
   const P = G.P;
   if (P.saberCd > 0) return;
   let a = P.aim;
-  let best = null, bd = 140;
+  let best = null, bd = P.srange + 60;
   for (const z of liveZombies()) { const d = Math.hypot(z.x - P.x, z.y - P.y); if (d < bd) { bd = d; best = z; } }
   if (best && (assist || touchMode || Math.abs(angDiff(Math.atan2(best.y - P.y, best.x - P.x), a)) < 1.4)) a = Math.atan2(best.y - P.y, best.x - P.x);
-  P.aim = a; P.saberCd = 0.42; P.swing = 0.22; P.swingDir = a;
+  P.aim = a; P.saberCd = P.scd; P.swing = 0.22; P.swingDir = a;
   sfxSwish();
   let hit = false;
   for (const z of liveZombies()) {
     const dx = z.x - P.x, dy = z.y - P.y, d = Math.hypot(dx, dy);
-    if (d > 80 + z.r) continue;
+    if (d > P.srange + z.r) continue;
     if (Math.abs(angDiff(Math.atan2(dy, dx), a)) > 1.05) continue;
     hit = true;
-    hurtZombie(z, 55, dx / (d || 1), dy / (d || 1), 260);
+    hurtZombie(z, P.sdmg, dx / (d || 1), dy / (d || 1), z.fat ? 130 : 260);
   }
   if (hit) G.shake = Math.max(G.shake, 2);
 }
@@ -341,18 +431,30 @@ function hurtZombie(z, dmg, nx, ny, kb) {
 
 function killZombie(z, nx, ny) {
   z.dead = true; G.kills++;
-  G.decals.push({ x: z.x + nx * 12, y: z.y + ny * 12, s: rnd(0.8, 1.3), rot: rnd(0, TAU) });
+  G.decals.push({ x: z.x + nx * 12, y: z.y + ny * 12, s: rnd(0.8, 1.3) * (z.fat ? 1.35 : 1), rot: rnd(0, TAU), v: (Math.random() * 6) | 0 });
+  G.bounty += Math.round((z.fat ? 6 : 3) * ISLE.gold);
   if (G.decals.length > 60) G.decals.shift();
   dyingZombie(z, nx, ny);
   if (Math.random() < 0.45) say(PARROT_KILL[(Math.random() * PARROT_KILL.length) | 0]);
 }
 
+function useRum() {
+  if (!G || (G.state !== 'fight' && G.state !== 'chest')) return;
+  const P = G.P;
+  if (SAVE.rum <= 0) { say('Ром кончился!', true); return; }
+  if (P.hp >= P.max) { say('Кэп, ты и так цел!', true); return; }
+  SAVE.rum--; saveGame();
+  P.hp = Math.min(P.max, P.hp + RUM.heal);
+  for (let i = 0; i < 14; i++) G.parts.push({ x: P.x, y: P.y, vx: rnd(-60, 60), vy: rnd(-60, 60), life: rnd(0.4, 0.8), max: 0.8, type: 'heal', size: 1 });
+  say('Ик! Как новенький!', true);
+}
+
 // ================== Волны ==================
 function startWave(i) {
-  G.wave = i; G.toSpawn = WAVES[i]; G.spawnT = 0.3;
-  G.banner = { text: 'Волна ' + (i + 1) + ' из ' + WAVES.length, t: 1.8 };
+  G.wave = i; G.toSpawn = G.waves[i]; G.spawnT = 0.3;
+  G.banner = { text: 'Волна ' + (i + 1) + ' из ' + G.waves.length, t: 1.8 };
   if (i === 0) say('Зомби! Полундр-р-ра!', true);
-  if (i === WAVES.length - 1) say('Их всё больше, кэп!', true);
+  if (i === G.waves.length - 1) say('Их всё больше, кэп!', true);
 }
 
 function spawnZombie() {
@@ -362,9 +464,10 @@ function spawnZombie() {
     const x = Math.cos(a) * d, y = Math.sin(a) * d;
     if (!inside(x, y, 50)) continue;
     const pd = Math.hypot(x - P.x, y - P.y);
-    if (pd < 380 || pd > 950) continue;
+    if (pd < 300 || pd > 760) continue;
     if (OBS.some(o => Math.hypot(o.x - x, o.y - y) < o.r + 30)) continue;
-    G.zs.push({ x, y, r: 18, hp: 100, spd: rnd(62, 88) * (1 + G.wave * 0.08), rise: 0.9, hitCd: 0, wob: rnd(0, TAU),
+    const fat = G.wave > 0 && Math.random() < ISLE.fat;
+    G.zs.push({ x, y, r: fat ? 23 : 18, hp: ISLE.zhp * (fat ? 2.2 : 1), fat, spd: rnd(62, 88) * (1 + G.wave * 0.08) * ISLE.spd * (fat ? 0.62 : 1), rise: 0.9, hitCd: 0, wob: rnd(0, TAU),
       kx: 0, ky: 0, flash: 0, dead: false, left: P.x < x, sayT: rnd(3, 9), face: Math.atan2(P.y - y, P.x - x), hitT: 0, bite: 0 });
     for (let i = 0; i < 14; i++) G.parts.push({ x, y, vx: rnd(-90, 90), vy: rnd(-90, 90), life: rnd(0.5, 0.9), max: 0.9, type: 'dirt', size: 1 });
     return;
@@ -442,16 +545,16 @@ function update(dt) {
     else if (touchMode && P.moving && P.saberCd <= 0 && P.flash <= 0 && P.reload < P.RELOAD - 0.35) {
       P.aim += angDiff(P.mdir, P.aim) * Math.min(1, dt * 8);
     }
-    if (!P.loaded) { P.reload -= dt; if (P.reload <= 0) { P.loaded = true; P.reload = 0; sfxCock(); if (Math.random() < 0.15) say('Заряжено, кэп!'); } }
+    if (!P.loaded) { P.reload -= dt; if (P.reload <= 0) { P.loaded = true; P.ammo = P.mag; P.reload = 0; sfxCock(); if (Math.random() < 0.15) say('Заряжено, кэп!'); } }
     P.saberCd -= dt; P.swing -= dt; P.flash -= dt; P.hurt -= dt; P.kick = Math.max(0, P.kick - dt * 8);
   }
 
   if (G.state === 'fight') {
     if (G.toSpawn > 0) {
       G.spawnT -= dt;
-      if (G.spawnT <= 0) { spawnZombie(); G.toSpawn--; G.spawnT = rnd(0.35, 0.9); }
+      if (G.spawnT <= 0) { spawnZombie(); G.toSpawn--; G.spawnT = rnd(0.25, 0.6); }
     } else if (!G.zs.some(z => !z.dead)) {
-      if (G.wave + 1 < WAVES.length) {
+      if (G.wave + 1 < G.waves.length) {
         G.waveT += dt;
         if (G.waveT > 2.2) { G.waveT = 0; startWave(G.wave + 1); }
         else if (G.waveT < dt * 1.5) { G.banner = { text: 'Волна отбита!', t: 1.6 }; }
@@ -484,7 +587,7 @@ function update(dt) {
     collide(z, ox, oy);
     z.face += angDiff(Math.atan2(dy, dx), z.face) * Math.min(1, dt * 6);
     if (G.state === 'fight' && d < z.r + P.r + 6 && z.hitCd <= 0) {
-      z.hitCd = 0.9; P.hp -= 12; P.hurt = 0.25; G.shake = Math.max(G.shake, 3);
+      z.hitCd = 0.9; P.hp -= ISLE.bite * (z.fat ? 1.5 : 1); P.hurt = 0.25; G.shake = Math.max(G.shake, 3);
       for (let i = 0; i < 6; i++) G.parts.push({ x: P.x, y: P.y, vx: rnd(-120, 120), vy: rnd(-120, 120), life: 0.4, max: 0.4, type: 'red', size: 1 });
       if (P.hp <= 30 && P.hp > 0) say('Кэп, ты весь дыр-р-рявый!', true);
       if (P.hp <= 0) { P.hp = 0; lose(); }
@@ -504,10 +607,12 @@ function update(dt) {
     for (let s = 0; s < steps && b.life > 0; s++) {
       b.x += b.vx * dt / steps; b.y += b.vy * dt / steps;
       for (const z of G.zs) {
-        if (z.dead || z.rise > 0) continue;
-        if (Math.hypot(z.x - b.x, z.y - b.y) < 24) {
-          const l = Math.hypot(b.vx, b.vy); G.hits++;
-          hurtZombie(z, 100, b.vx / l, b.vy / l, 120); b.life = 0; break;
+        if (z.dead || z.rise > 0 || b.hit.includes(z)) continue;
+        if (Math.hypot(z.x - b.x, z.y - b.y) < z.r + 6) {
+          const l = Math.hypot(b.vx, b.vy); if (!b.hit.length) G.hits++;
+          b.hit.push(z);
+          hurtZombie(z, b.dmg, b.vx / l, b.vy / l, z.fat ? 50 : 120);
+          if (b.pierce-- <= 0) { b.life = 0; break; }
         }
       }
       if (b.life <= 0) break;
@@ -536,7 +641,7 @@ function update(dt) {
       c.dig += dt;
       if (c.dig > 0.9 && !c.open) {
         c.open = 0.001;
-        G.gold = 150 + G.kills * 10 + ((Math.random() * 60) | 0);
+        G.gold = Math.round((150 + G.kills * 10 + ((Math.random() * 60) | 0)) * ISLE.gold);
         for (let i = 0; i < 40; i++) G.parts.push({ x: c.x, y: c.y, vx: rnd(-160, 160), vy: rnd(-160, 160), life: rnd(0.8, 1.4), max: 1.4, type: 'coin', size: 1 });
         say('Золото! Золото!', true);
       }
@@ -563,6 +668,7 @@ const SEA_DEEP = new THREE.Color('#14608e');
 scene.background = SEA_DEEP.clone();
 scene.fog = new THREE.Fog(SEA_DEEP, 30, 75);
 const camera = new THREE.PerspectiveCamera(38, 1, 0.5, 200);
+const ISLAND = new THREE.Group(); scene.add(ISLAND);
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
@@ -576,14 +682,17 @@ sun.shadow.mapSize.set(IS_TOUCH ? 1024 : 2048, IS_TOUCH ? 1024 : 2048);
 Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 60 });
 sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.03;
 scene.add(sun, sun.target);
-const flashLight = new THREE.PointLight('#ffc070', 0, 7, 1.6); scene.add(flashLight);
-const goldLight = new THREE.PointLight('#ffd060', 0, 6, 1.5); scene.add(goldLight);
+const flashLight = new THREE.PointLight('#ffc070', 0, 7, 1.6); ISLAND.add(flashLight);
+const goldLight = new THREE.PointLight('#ffd060', 0, 6, 1.5); ISLAND.add(goldLight);
 
 // ----- модели -----
 const MODELS = {};
 const MODEL_LIST = ['Characters_Captain_Barbarossa', 'Zombie_Basic', 'Environment_PalmTree_1', 'Environment_PalmTree_2', 'Environment_PalmTree_3',
   'Environment_Rock_1', 'Environment_Rock_2', 'Environment_Rock_3', 'Environment_Rock_4', 'Environment_Rock_5', 'Prop_Chest_Closed', 'Prop_Chest_Gold',
-  'Ship_Large', 'Weapon_Pistol', 'UI_Red_X', 'Prop_Barrel', 'Prop_Bottle_1', 'Prop_Bucket', 'Prop_Anchor', 'Environment_LargeBones', 'Prop_Bomb', 'Prop_Coins'];
+  'Ship_Large', 'Weapon_Pistol', 'UI_Red_X', 'Prop_Barrel', 'Prop_Bottle_1', 'Prop_Bucket', 'Prop_Anchor', 'Environment_LargeBones', 'Prop_Bomb', 'Prop_Coins',
+  'Zombie_Chubby', 'Characters_Henry', 'Characters_Anne', 'Environment_Dock', 'Environment_Dock_Pole', 'Environment_House1', 'Environment_House2',
+  'Environment_House3', 'Environment_Sawmill', 'Prop_Cannon', 'Prop_Bucket_Fishes', 'Ship_Small', 'Prop_GoldBag', 'Prop_Chest_Closed',
+  'Weapon_Cutlass', 'Weapon_Sword_2', 'Weapon_Axe', 'Weapon_DoubleShotgun', 'Weapon_Rifle'].filter((v, i, a) => a.indexOf(v) === i);
 async function loadModels() {
   const manager = new THREE.LoadingManager();
   manager.onProgress = (url, done, total) => { const b = $('loadbar'); if (b) b.style.width = (done / total * 100) + '%'; };
@@ -606,8 +715,8 @@ let WORLD = null;
 const palms = [];
 let shipObj = null, foam1 = null, foam2 = null, waterMat = null;
 function buildWorld(seed) {
-  if (WORLD) { scene.remove(WORLD); WORLD.traverse(o => { if (o.geometry && o.userData.own) o.geometry.dispose(); }); }
-  WORLD = new THREE.Group(); scene.add(WORLD);
+  if (WORLD) { ISLAND.remove(WORLD); WORLD.traverse(o => { if (o.geometry && o.userData.own) o.geometry.dispose(); }); }
+  WORLD = new THREE.Group(); ISLAND.add(WORLD);
   palms.length = 0;
 
   // остров: ровная квадратная сетка (полярная давала «лучи» от центра)
@@ -711,15 +820,7 @@ function buildWorld(seed) {
   }
 
   // вода
-  const wgeo = new THREE.PlaneGeometry(260, 260, 130, 130); wgeo.rotateX(-Math.PI / 2); wgeo.userData = {};
-  waterMat = new THREE.MeshStandardMaterial({ color: '#2aa3dc', transparent: true, opacity: 0.72, roughness: 0.18, metalness: 0.05, flatShading: true });
-  waterMat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = { value: 0 }; waterMat.userData.sh = sh;
-    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
-      `#include <begin_vertex>
-       transformed.y += sin(position.x*0.55 + uTime*1.4)*0.07 + cos(position.z*0.62 + uTime*1.1)*0.06 + sin((position.x+position.z)*1.3 + uTime*2.2)*0.025;`);
-  };
-  const water = new THREE.Mesh(wgeo, waterMat); water.position.y = 0; water.receiveShadow = true; water.userData.own = true;
+  const water = mkWater(); waterMat = water.material;
   WORLD.add(water);
   // пена у берега
   const mkFoam = (f0, f1, op) => {
@@ -747,6 +848,33 @@ function buildWorld(seed) {
   buildActors();
 }
 
+function mkWater() {
+  const wgeo = new THREE.PlaneGeometry(260, 260, 130, 130); wgeo.rotateX(-Math.PI / 2); wgeo.userData = {};
+  const mat = new THREE.MeshStandardMaterial({ color: '#2aa3dc', transparent: true, opacity: 0.72, roughness: 0.18, metalness: 0.05, flatShading: true });
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = { value: 0 }; mat.userData.sh = sh;
+    sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+      `#include <begin_vertex>
+       transformed.y += sin(position.x*0.55 + uTime*1.4)*0.07 + cos(position.z*0.62 + uTime*1.1)*0.06 + sin((position.x+position.z)*1.3 + uTime*2.2)*0.025;`);
+  };
+  const water = new THREE.Mesh(wgeo, mat); water.position.y = 0; water.receiveShadow = true; water.userData.own = true;
+  return water;
+}
+// настроение острова: день, туман, сумерки
+const MOODS = {
+  day: ['#14608e', 30, 75, '#cfeaff', '#d9b77a', 1.25, '#fff1d6', 2.6, 1.05, '#2aa3dc'],
+  port: ['#14608e', 34, 95, '#cfeaff', '#d9b77a', 1.25, '#fff1d6', 2.6, 1.05, '#2aa3dc'],
+  fog: ['#6f8f9b', 9, 38, '#dbe8ee', '#b5a888', 1.15, '#eef2f2', 1.5, 1.0, '#4f95ad'],
+  dusk: ['#2b2950', 20, 58, '#b9a6ff', '#a9744c', 1.0, '#ff9a5a', 2.3, 1.0, '#3a63a0'],
+};
+function setMood(m) {
+  const M = MOODS[m];
+  scene.background.set(M[0]); scene.fog.color.set(M[0]); scene.fog.near = M[1]; scene.fog.far = M[2];
+  hemi.color.set(M[3]); hemi.groundColor.set(M[4]); hemi.intensity = M[5];
+  sun.color.set(M[6]); sun.intensity = M[7]; renderer.toneMappingExposure = M[8];
+  if (waterMat && m !== 'port') waterMat.color.set(M[9]);
+}
+
 // ----- персонажи -----
 let PL = null; // { root, mixer, act:{}, cur }
 function makeActor(name, scale) {
@@ -771,51 +899,68 @@ function play(A, name, fade = 0.15, once = false, speed = 1) {
 let beam = null, pistolObj = null, swingMesh = null, ringMesh = null, aimMesh = null, xMark = null, chestC = null, chestG = null;
 const zombies3d = new Set(), dying = [];
 function buildActors() {
-  for (const z of zombies3d) scene.remove(z.root); zombies3d.clear();
-  for (const d of dying) scene.remove(d.A.root); dying.length = 0;
-  if (PL) scene.remove(PL.root);
+  for (const z of zombies3d) ISLAND.remove(z.root); zombies3d.clear();
+  for (const d of dying) ISLAND.remove(d.A.root); dying.length = 0;
+  if (PL) ISLAND.remove(PL.root);
   PL = makeActor('Characters_Captain_Barbarossa', 1.0);
-  scene.add(PL.root);
-  // пистолет в левую руку
-  const hand = findBone(PL.root, 'LowerArmL') || findBone(PL.root, 'Middle1L');
-  pistolObj = inst('Weapon_Pistol');
-  pistolObj.scale.setScalar(0.55 / 1.0);
-  if (hand) {
-    hand.add(pistolObj);
-    pistolObj.position.set(0, 0.42, 0.06);
-    pistolObj.rotation.set(0, Math.PI / 2, Math.PI / 2);
-  }
+  ISLAND.add(PL.root);
+  pistolObj = attachGun(PL.root, SAVE.gun);
+  equipSaber(PL.root, SAVE.saber);
   // эффекты вокруг пирата
   if (!swingMesh) {
     swingMesh = new THREE.Mesh(new THREE.RingGeometry(1.0, 2.1, 24, 1, -1.05, 2.1),
       new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
-    swingMesh.rotation.x = -Math.PI / 2; scene.add(swingMesh);
+    swingMesh.rotation.x = -Math.PI / 2; ISLAND.add(swingMesh);
     ringMesh = new THREE.Mesh(new THREE.RingGeometry(0.62, 0.72, 40, 1, 0, TAU),
       new THREE.MeshBasicMaterial({ color: '#ffd35a', transparent: true, opacity: 0.85, depthWrite: false }));
-    ringMesh.rotation.x = -Math.PI / 2; scene.add(ringMesh);
+    ringMesh.rotation.x = -Math.PI / 2; ISLAND.add(ringMesh);
     aimMesh = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.3, 24),
       new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.7, depthWrite: false }));
-    aimMesh.rotation.x = -Math.PI / 2; scene.add(aimMesh);
+    aimMesh.rotation.x = -Math.PI / 2; ISLAND.add(aimMesh);
   }
-  if (xMark) scene.remove(xMark); if (chestC) scene.remove(chestC); if (chestG) scene.remove(chestG);
+  if (xMark) ISLAND.remove(xMark); if (chestC) ISLAND.remove(chestC); if (chestG) ISLAND.remove(chestG);
   if (!beam) {
     const bg = new THREE.CylinderGeometry(0.35, 0.6, 9, 16, 1, true); bg.translate(0, 4.5, 0);
     beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: '#ffd76a', transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-    scene.add(beam);
+    ISLAND.add(beam);
   }
   beam.visible = false;
-  xMark = inst('UI_Red_X'); xMark.scale.setScalar(1.3); xMark.visible = false; scene.add(xMark);
-  chestC = inst('Prop_Chest_Closed'); chestC.scale.setScalar(0.75); chestC.visible = false; scene.add(chestC);
-  chestG = inst('Prop_Chest_Gold'); chestG.scale.setScalar(0.62); chestG.visible = false; scene.add(chestG);
-  for (const d of decals3d) scene.remove(d); decals3d.length = 0;
+  xMark = inst('UI_Red_X'); xMark.scale.setScalar(1.3); xMark.visible = false; ISLAND.add(xMark);
+  chestC = inst('Prop_Chest_Closed'); chestC.scale.setScalar(0.75); chestC.visible = false; ISLAND.add(chestC);
+  chestG = inst('Prop_Chest_Gold'); chestG.scale.setScalar(0.62); chestG.visible = false; ISLAND.add(chestG);
+  for (const d of decals3d) ISLAND.remove(d); decals3d.length = 0;
+}
+// пистолет в левую руку
+function attachGun(root, id) {
+  const hand = findBone(root, 'LowerArmL') || findBone(root, 'Middle1L');
+  const gun = GUNS[id], o = inst(gun.model);
+  o.scale.setScalar(gun.sc);
+  if (hand) {
+    if (hand.userData.gun) hand.remove(hand.userData.gun);
+    hand.add(o); hand.userData.gun = o;
+    o.position.set(0, 0.42, 0.06);
+    o.rotation.set(0, Math.PI / 2, Math.PI / 2);
+  }
+  return o;
+}
+// сабля: встроенную прячем, на её место ставим купленную (модели в одной системе координат)
+function equipSaber(root, id) {
+  let node = null; root.traverse(o => { if (!node && o.name === 'Weapon_Cutlass') node = o; });
+  if (!node) return;
+  if (node.userData.alt) { node.parent.remove(node.userData.alt); node.userData.alt = null; }
+  node.visible = id === 'cutlass';
+  if (id === 'cutlass') return;
+  const m = inst(SABERS[id].model);
+  m.position.copy(node.position); m.quaternion.copy(node.quaternion); m.scale.copy(node.scale);
+  node.parent.add(m); node.userData.alt = m;
 }
 const zMatCache = [];
 function makeZombie(z) {
-  const A = makeActor('Zombie_Basic', 1.3);
+  const A = makeActor(z.fat ? 'Zombie_Chubby' : 'Zombie_Basic', 1.3);
   const mats = [];
   A.root.traverse(o => { if (o.isMesh) { o.material = o.material.clone(); mats.push(o.material); } });
   A.mats = mats;
-  scene.add(A.root);
+  ISLAND.add(A.root);
   zombies3d.add(A);
   z.A = A;
   play(A, 'Idle');
@@ -840,13 +985,39 @@ const PART_MAT = {
   wood: new THREE.MeshStandardMaterial({ color: '#8f5e2e', roughness: 1, flatShading: true }),
   dust: new THREE.MeshStandardMaterial({ color: '#c9c2b5', roughness: 1, flatShading: true }),
   coin: new THREE.MeshStandardMaterial({ color: '#ffcc33', roughness: 0.3, metalness: 0.8, emissive: '#5a3a00', flatShading: true }),
+  heal: new THREE.MeshBasicMaterial({ color: '#ffb347' }),
 };
-const POOL = []; for (let i = 0; i < 420; i++) { const m = new THREE.Mesh(PART_GEO, PART_MAT.dust); m.visible = false; scene.add(m); POOL.push(m); }
+const POOL = []; for (let i = 0; i < 420; i++) { const m = new THREE.Mesh(PART_GEO, PART_MAT.dust); m.visible = false; ISLAND.add(m); POOL.push(m); }
 const bulletGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.7, 6); bulletGeo.rotateZ(Math.PI / 2);
 const bulletMat = new THREE.MeshBasicMaterial({ color: '#fff3b0' });
-const BPOOL = []; for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(bulletGeo, bulletMat); m.visible = false; scene.add(m); BPOOL.push(m); }
-const decalGeo = new THREE.CircleGeometry(0.42, 7); decalGeo.rotateX(-Math.PI / 2);
-const decalMat = new THREE.MeshStandardMaterial({ color: '#3d7419', transparent: true, opacity: 0.6, roughness: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+const BPOOL = []; for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(bulletGeo, bulletMat); m.visible = false; ISLAND.add(m); BPOOL.push(m); }
+// клякса: неровный край с острыми брызгами + капли вокруг
+function splatGeo(seed) {
+  const r = mulberry(seed), parts = [];
+  const shape = new THREE.Shape(), N = 40, f = [r() * TAU, r() * TAU, r() * TAU];
+  const drips = []; for (let k = 2 + ((r() * 3) | 0); k > 0; k--) drips.push({ a: r() * TAU, l: 0.35 + r() * 0.5, w: 0.1 + r() * 0.08 });
+  for (let i = 0; i < N; i++) {
+    const a = i / N * TAU;
+    let rad = 0.28 * (0.86 + 0.12 * Math.sin(a * 2 + f[0]) + 0.08 * Math.sin(a * 5 + f[1]) + 0.05 * Math.sin(a * 11 + f[2]) + (r() - 0.5) * 0.06);
+    for (const d of drips) { const da = Math.abs(angDiff(a, d.a)); if (da < d.w) rad *= 1 + d.l * Math.pow(1 - da / d.w, 1.6); }
+    const x = Math.cos(a) * rad, y = Math.sin(a) * rad;
+    if (i) shape.lineTo(x, y); else shape.moveTo(x, y);
+  }
+  parts.push(new THREE.ShapeGeometry(shape));
+  for (const d of drips) {               // капля на конце потёка
+    const L = 0.28 * (1 + d.l) + 0.05, s = 0.035 + r() * 0.025;
+    const g = new THREE.CircleGeometry(s, 8); g.translate(Math.cos(d.a) * L, Math.sin(d.a) * L, 0); parts.push(g);
+  }
+  const nd = 4 + ((r() * 5) | 0);
+  for (let i = 0; i < nd; i++) {
+    const a = r() * TAU, d = 0.36 + r() * 0.3, s = 0.018 + r() * 0.04;
+    const g = new THREE.CircleGeometry(s, 7); g.scale(1 + r() * 0.6, 1, 1); g.rotateZ(a); g.translate(Math.cos(a) * d, Math.sin(a) * d, 0); parts.push(g);
+  }
+  const g = mergeGeometries(parts); g.rotateX(-Math.PI / 2);
+  return g;
+}
+const SPLATS = [0, 1, 2, 3, 4, 5].map(i => splatGeo(901 + i * 17));
+const decalMat = new THREE.MeshStandardMaterial({ color: '#3d7419', transparent: true, opacity: 0.66, roughness: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
 const decals3d = [];
 
 // ----- экран → мир -----
@@ -959,14 +1130,14 @@ function render(dt) {
     d.t += dt; d.A.mixer.update(dt);
     if (d.t > 3.5) d.A.root.position.y -= dt * 0.6;
   }
-  for (let i = dying.length - 1; i >= 0; i--) if (dying[i].t > 6) { scene.remove(dying[i].A.root); dying.splice(i, 1); }
+  for (let i = dying.length - 1; i >= 0; i--) if (dying[i].t > 6) { ISLAND.remove(dying[i].A.root); dying.splice(i, 1); }
   // пятна
   while (decals3d.length < G.decals.length) {
     const d = G.decals[decals3d.length];
-    const m = new THREE.Mesh(decalGeo, decalMat); m.scale.set(d.s * 1.3, 1, d.s); m.rotation.y = d.rot;
-    m.position.set(d.x * S, groundH(d.x, d.y) + 0.03, d.y * S); m.receiveShadow = true; scene.add(m); decals3d.push(m);
+    const m = new THREE.Mesh(SPLATS[d.v || 0], decalMat); m.scale.set(d.s * 1.15, 1, d.s * 1.15); m.rotation.y = d.rot;
+    m.position.set(d.x * S, groundH(d.x, d.y) + 0.03, d.y * S); m.receiveShadow = true; ISLAND.add(m); decals3d.push(m);
   }
-  while (decals3d.length > 60) scene.remove(decals3d.shift());
+  while (decals3d.length > 60) ISLAND.remove(decals3d.shift());
 
   // пули
   for (let i = 0; i < BPOOL.length; i++) {
@@ -980,11 +1151,11 @@ function render(dt) {
     if (pi >= POOL.length) break;
     if (p.h === undefined) {
       p.h = p.type === 'dirt' ? 0.1 : p.type === 'coin' ? 0.6 : p.type === 'red' ? 1.0 : 1.05;
-      p.vh = p.type === 'smoke' ? rnd(0.2, 0.7) : p.type === 'spark' ? rnd(-0.5, 0.5) : p.type === 'coin' ? rnd(4, 7) : p.type === 'dirt' ? rnd(2, 4.5) : rnd(1, 3.5);
+      p.vh = p.type === 'smoke' || p.type === 'heal' ? rnd(0.6, 1.6) : p.type === 'spark' ? rnd(-0.5, 0.5) : p.type === 'coin' ? rnd(4, 7) : p.type === 'dirt' ? rnd(2, 4.5) : rnd(1, 3.5);
       p.rs = rnd(-8, 8);
     }
     const g = groundH(p.x, p.y);
-    if (p.type !== 'smoke' && p.type !== 'spark') p.vh -= 12 * dt;
+    if (p.type !== 'smoke' && p.type !== 'spark' && p.type !== 'heal') p.vh -= 12 * dt;
     p.h += p.vh * dt;
     if (p.h < g + 0.03) { p.h = g + 0.03; p.vh *= -0.25; p.vx *= 0.5; p.vy *= 0.5; }
     const m = POOL[pi++];
@@ -1035,11 +1206,13 @@ function render(dt) {
   for (let i = bi; i < bubPool.length; i++) if (bubPool[i].style.display !== 'none') bubPool[i].style.display = 'none';
 
   const hp = Math.max(0, Math.round(P.hp));
-  $('hpfill').style.width = hp + '%'; setTxt('hpnum', String(hp));
-  setTxt('guntxt', P.loaded ? 'Заряжено' : 'Перезарядка');
+  $('hpfill').style.width = (hp / P.max * 100) + '%'; setTxt('hpnum', String(hp));
+  setTxt('guntxt', P.loaded ? (P.mag > 1 ? 'Заряжено: ' + P.ammo : 'Заряжено') : 'Перезарядка');
+  $('rum').style.display = SAVE.rum > 0 ? 'flex' : 'none';
+  setTxt('rumn', (touchMode ? 'Ром ×' : 'Ром [Q] ×') + SAVE.rum);
   $('gunfill').style.width = Math.round(rl * 100) + '%';
   if (G.state === 'chest') { setTxt('wavetxt', 'Найди клад!'); setTxt('zomtxt', 'Ищи красный крестик'); }
-  else { setTxt('wavetxt', 'Волна ' + (G.wave + 1) + ' из ' + WAVES.length); setTxt('zomtxt', 'Зомби: ' + (G.zs.length + G.toSpawn)); }
+  else { setTxt('wavetxt', 'Волна ' + (G.wave + 1) + ' из ' + G.waves.length); setTxt('zomtxt', 'Зомби: ' + (G.zs.length + G.toSpawn)); }
   const bn = $('banner');
   if (G.banner.t > 0) { setTxt('banner', G.banner.text); bn.classList.add('on'); } else bn.classList.remove('on');
   $('saber').classList.toggle('cd', P.saberCd > 0);
@@ -1048,14 +1221,262 @@ function render(dt) {
   else jv.style.display = 'none';
 }
 
+// ================== Порт ==================
+const PORT = new THREE.Group(); PORT.visible = false; scene.add(PORT);
+const PORT_ACT = [];
+let portWater = null, portShip = null, portCap = null, portHenry = null, portAnne = null, portT = 0, capT = 0;
+const PORT_SPOTS = {};
+function pAdd(name, x, y, z, sc = 1, ry = 0) {
+  const o = inst(name); o.position.set(x, y, z); o.scale.setScalar(sc); o.rotation.y = ry; PORT.add(o); return o;
+}
+function buildPort() {
+  portWater = mkWater(); PORT.add(portWater);
+  const QY = 0.95;                           // высота причала
+  // набережная: песок + каменный край
+  const sandM = new THREE.MeshStandardMaterial({ color: '#e8c983', roughness: 1, flatShading: true });
+  const stoneM = new THREE.MeshStandardMaterial({ color: '#9a8f80', roughness: 1, flatShading: true });
+  const plankM = new THREE.MeshStandardMaterial({ color: '#a8743f', roughness: 0.9, flatShading: true });
+  const grassM = new THREE.MeshStandardMaterial({ color: '#6fb548', roughness: 1, flatShading: true });
+  const box = (w, h, d, m, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.receiveShadow = true; PORT.add(b); return b; };
+  box(26, 3, 15, sandM, -4, QY - 1.5, -9);
+  box(26.4, 0.35, 0.6, stoneM, -4, QY - 0.1, -1.6);
+  box(12, 0.05, 4, grassM, -9, QY + 0.02, -14);
+  // деревянный настил у воды
+  for (let i = 0; i < 9; i++) { const p = box(0.62, 0.12, 4.6, plankM, 2.2 + i * 0.66, QY - 0.05, -3.4); p.castShadow = true; }
+  box(6.2, 0.5, 0.3, plankM, 4.85, QY - 0.4, -1.2);
+  // причал в море
+  for (let i = 0; i < 4; i++) pAdd('Environment_Dock', 7.2 + i * 2.15, QY - 1.0, -3.4, 1, Math.PI / 2);
+  pAdd('Environment_Dock_Pole', 15.6, QY - 1.0, -2.2); pAdd('Environment_Dock_Pole', 15.6, QY - 1.0, -4.6);
+  // корабль у причала
+  portShip = pAdd('Ship_Small', 12.5, -0.4, 0.6, 1.5, Math.PI);
+  // дома
+  pAdd('Environment_House1', -9.5, QY, -13.2, 0.42, 0);
+  pAdd('Environment_House3', -0.8, QY, -13.6, 0.45, 0);
+  pAdd('Environment_House2', 4.8, QY, -12.6, 0.45, 0);
+  pAdd('Environment_House2', -15.2, QY, -10.5, 0.42, 0.6);
+  pAdd('Environment_PalmTree_1', -14, QY, -4, 1.1, 0.4); pAdd('Environment_PalmTree_3', 8.5, QY, -9, 1.0, 2);
+  pAdd('Environment_PalmTree_2', -3, QY, -10.2, 0.9, 1);
+  // лавка
+  pAdd('Prop_Barrel', -8.2, QY, -6.2, 1); pAdd('Prop_Barrel', -7.3, QY, -6.7, 0.9, 1); pAdd('Prop_Bucket_Fishes', -4.6, QY, -5.4, 1, 0.5);
+  pAdd('Prop_Chest_Closed', -4.9, QY, -7.4, 0.75, 0.3); pAdd('Prop_GoldBag', -6.2, QY, -5.6, 0.8); pAdd('Prop_Bottle_1', -7.0, QY, -5.2, 1);
+  pAdd('Environment_Sawmill', -11.5, QY, -6.5, 1.2, 0.7);
+  // пушки и всякое на набережной
+  pAdd('Prop_Cannon', 1.4, QY, -2.6, 1.1, -Math.PI / 2 + 0.3); pAdd('Prop_Cannon', -11.5, QY, -2.6, 1.1, -Math.PI / 2 - 0.2);
+  pAdd('Prop_Anchor', 3.6, QY, -6.5, 1.1, 0.8); pAdd('Prop_Bucket', 6.4, QY, -2.3, 1); pAdd('Prop_Barrel', 6.0, QY, -5.3, 0.9);
+  // люди
+  portCap = makeActor('Characters_Captain_Barbarossa', 1.0); portCap.root.position.set(-1.8, QY, -3.6); portCap.root.rotation.y = 0.15; PORT.add(portCap.root);
+  portHenry = makeActor('Characters_Henry', 1.0); portHenry.root.position.set(-6.4, QY, -7.3); portHenry.root.rotation.y = 0.35; PORT.add(portHenry.root);
+  portAnne = makeActor('Characters_Anne', 1.0); portAnne.root.position.set(7.6, QY, -2.4); portAnne.root.rotation.y = -0.5; PORT.add(portAnne.root);
+  for (const A of [portCap, portHenry, portAnne]) { play(A, 'Idle'); A.mixer.update(Math.random()); PORT_ACT.push(A); }
+  dressCap();
+  PORT_SPOTS.shop = { p: new THREE.Vector3(-6.4, QY + 2.15, -7.3), el: mkLabel('Лавка', 'сабли, пистолеты, броня', openShop) };
+  PORT_SPOTS.map = { p: new THREE.Vector3(7.6, QY + 2.15, -2.4), el: mkLabel('Штурман', 'карта островов', openMap) };
+}
+function dressCap() { attachGun(portCap.root, SAVE.gun); equipSaber(portCap.root, SAVE.saber); }
+function mkLabel(t, sub, fn) {
+  const d = document.createElement('div'); d.className = 'plabel'; d.innerHTML = t + '<small>' + sub + '</small>';
+  d.addEventListener('pointerdown', e => { e.stopPropagation(); audioInit(); fn(); });
+  document.body.appendChild(d); return d;
+}
+function portClick(x, y) {
+  if (ov.className !== 'hide') return;
+  for (const k in PORT_SPOTS) {
+    const s = PORT_SPOTS[k]; tmpV.copy(s.p).project(camera);
+    const sx = (tmpV.x + 1) / 2 * innerWidth, sy = (1 - tmpV.y) / 2 * innerHeight;
+    if (Math.hypot(sx - x, sy - y - 0) < 90 || (Math.abs(sx - x) < 60 && y > sy && y < sy + 150)) { (k === 'shop' ? openShop : openMap)(); return; }
+  }
+}
+function renderPort(dt) {
+  portT += dt;
+  const t = portT;
+  if (portWater.material.userData.sh) portWater.material.userData.sh.uniforms.uTime.value = t;
+  portShip.position.y = -0.4 + Math.sin(t * 0.9) * 0.08; portShip.rotation.z = Math.sin(t * 0.7) * 0.025;
+  for (const A of PORT_ACT) A.mixer.update(dt);
+  if (capT > 0) { capT -= dt; if (capT <= 0) play(portCap, 'Idle', 0.3); }
+  if (Math.random() < dt / 7) { const A = Math.random() < 0.5 ? portHenry : portAnne; play(A, 'Wave', 0.2); setTimeout(() => play(A, 'Idle', 0.3), 2200); }
+  const asp = innerWidth / innerHeight;
+  // на узком экране смотрим по диагонали: лавка и штурман тогда помещаются по ширине
+  const port = asp < 0.9, yaw = port ? 0.93 : 0;
+  const dist = port ? 21 * Math.pow(0.75 / Math.min(0.75, asp), 0.5) : 23 * Math.pow(Math.max(1, 1.25 / asp), 0.75);
+  if (port) camTarget.set(1.5, 1.2, -3.2); else camTarget.set(1.2, 1.2, -5);
+  const sw = Math.sin(t * 0.25) * 0.25;
+  camera.position.set(camTarget.x + Math.sin(yaw) * dist * 0.8 + sw, camTarget.y + dist * 0.62, camTarget.z + Math.cos(yaw) * dist * 0.8);
+  camera.lookAt(camTarget);
+  sun.shadow.camera.left = sun.shadow.camera.bottom = -20; sun.shadow.camera.right = sun.shadow.camera.top = 20; sun.shadow.camera.updateProjectionMatrix();
+  sun.position.set(camTarget.x + 7, 20, camTarget.z + 5); sun.target.position.copy(camTarget);
+  const open = ov.className !== 'hide';
+  for (const k in PORT_SPOTS) {
+    const s = PORT_SPOTS[k]; tmpV.copy(s.p).project(camera);
+    s.el.style.display = open ? 'none' : 'block';
+    s.el.style.left = clamp((tmpV.x + 1) / 2 * innerWidth, 80, innerWidth - 80) + 'px'; s.el.style.top = ((1 - tmpV.y) / 2 * innerHeight) + 'px';
+  }
+  $('goldn').textContent = SAVE.gold;
+  renderer.render(scene, camera);
+}
+function setHud(mode) {
+  const isl = mode === 'island';
+  for (const id of ['hp', 'gun', 'wave']) $(id).style.display = isl ? '' : 'none';
+  $('goldp').style.display = isl ? 'none' : 'flex';
+  $('portui').style.display = isl ? 'none' : 'flex';
+  $('saber').style.display = isl && touchMode ? 'flex' : 'none';
+  if (!isl) { $('rum').style.display = 'none'; $('banner').classList.remove('on'); $('joy').style.display = 'none'; for (const b of bubPool) b.style.display = 'none'; }
+  for (const k in PORT_SPOTS) if (isl) PORT_SPOTS[k].el.style.display = 'none';
+}
+function fadeTo(text, fn) {
+  const f = $('fade'); f.textContent = text; f.classList.add('on');
+  setTimeout(() => { fn(); setTimeout(() => f.classList.remove('on'), 250); }, 420);
+}
+function goPort(first) {
+  MODE = 'port'; ISLAND.visible = false; PORT.visible = true;
+  setMood('port'); dressCap(); setHud('port');
+  sun.shadow.camera.updateProjectionMatrix();
+  if (!SAVE.seenPort) {
+    ov.className = '';
+    ov.innerHTML = `<div class="card"><h1>Пираты против зомби</h1>
+      <p>Это порт. Здесь ты тратишь золото и выбираешь, куда плыть.</p>
+      <div class="hint"><b>Лавка:</b>сабли, пистолеты, броня и ром. Купленное сразу в руках у капитана.
+      <b>Штурман:</b>карта с тремя островами. Каждый следующий опаснее, но и клад богаче.
+      <b>Золото:</b>всё, что добыл, остаётся у тебя.</div>
+      <button class="btn" id="go">Осмотреться</button></div>`;
+    $('go').onclick = () => { audioInit(); SAVE.seenPort = true; saveGame(); ov.className = 'hide'; };
+  } else ov.className = 'hide';
+}
+function capPose() { play(portCap, 'Sword', 0.15, true); capT = 1.1; }
+
+// ----- лавка -----
+let shopTab = 'sabers';
+const THUMBS = {};
+function makeThumbs() {
+  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setSize(128, 128, false); r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+  const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#ffffff', '#a08060', 2.4));
+  const dl = new THREE.DirectionalLight('#ffffff', 2.4); dl.position.set(2, 3, 5); sc.add(dl);
+  const cam = new THREE.PerspectiveCamera(28, 1, 0.01, 100);
+  const list = [...Object.values(SABERS), ...Object.values(GUNS), RUM];
+  for (const it of list) {
+    const g = new THREE.Group(), o = inst(it.model); g.add(o);
+    const b0 = new THREE.Box3().setFromObject(o), sz = b0.getSize(new THREE.Vector3());
+    if (sz.y > sz.x) o.rotation.z = it === RUM ? 0.25 : -Math.PI / 4; else o.rotation.z = 0.35;
+    o.rotation.y = it === RUM ? 0 : 0.3;
+    const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s2 = b.getSize(new THREE.Vector3());
+    o.position.sub(c);
+    const m = Math.max(s2.x, s2.y) * 0.62;
+    cam.position.set(0, 0, m / Math.tan(14 * Math.PI / 180)); cam.lookAt(0, 0, 0);
+    sc.add(g); r.render(sc, cam); THUMBS[it.model] = r.domElement.toDataURL(); sc.remove(g);
+  }
+  r.dispose(); r.forceContextLoss();
+  const svg = (body) => 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">' + body + '</svg>');
+  THUMBS.none = svg('<path d="M20 12l-10 6 4 12 6-2v26h24V28l6 2 4-12-10-6c-2 4-6 6-12 6s-10-2-12-6z" fill="#f4ecd8" stroke="#5a3a1a" stroke-width="2.5" stroke-linejoin="round"/>');
+  THUMBS.vest = svg('<path d="M22 10l-8 6v36h16V24zM42 10l8 6v36H34V24z" fill="#9a5a2a" stroke="#4a2a0e" stroke-width="2.5" stroke-linejoin="round"/><circle cx="31" cy="32" r="1.8" fill="#e8c070"/><circle cx="31" cy="40" r="1.8" fill="#e8c070"/>');
+  THUMBS.coat = svg('<path d="M20 10l-10 7 3 16 5-2v23h28V31l5 2 3-16-10-7-12 10z" fill="#b8282a" stroke="#4a0e0e" stroke-width="2.5" stroke-linejoin="round"/><path d="M32 20v34" stroke="#4a0e0e" stroke-width="2"/><rect x="22" y="30" width="7" height="5" fill="#d8dde3" stroke="#4a4f55"/><rect x="35" y="30" width="7" height="5" fill="#d8dde3" stroke="#4a4f55"/><rect x="22" y="39" width="7" height="5" fill="#d8dde3" stroke="#4a4f55"/><rect x="35" y="39" width="7" height="5" fill="#d8dde3" stroke="#4a4f55"/><path d="M24 12l8 8 8-8" fill="none" stroke="#f0c040" stroke-width="2.5"/>');
+}
+const COIN_SVG = $('goldp').querySelector('svg').outerHTML;
+function openShop() {
+  ov.className = '';
+  const tabs = [['sabers', 'Сабли'], ['guns', 'Пистолеты'], ['armor', 'Броня'], ['rum', 'Ром']];
+  let rows = '';
+  const btn = (id, slot, price, owned) => {
+    if (SAVE[slot] === id) return '<button class="ibtn eq">В руках</button>'.replace('В руках', slot === 'armor' ? 'Надето' : 'В руках');
+    if (owned) return `<button class="ibtn take" data-take="${slot}:${id}">${slot === 'armor' ? 'Надеть' : 'Взять'}</button>`;
+    return `<button class="ibtn${SAVE.gold < price ? ' off' : ''}" data-buy="${slot}:${id}">${price} зол.</button>`;
+  };
+  if (shopTab === 'sabers') for (const [id, w] of Object.entries(SABERS))
+    rows += `<div class="item"><img src="${THUMBS[w.model]}"><div><div class="nm">${w.name}</div><div class="st">Урон <b>${w.dmg}</b> · дальность <b>${w.range}</b>${w.cd > 0.45 ? ' · медленнее' : ''}<br>${w.desc}</div></div>${btn(id, 'saber', w.price, SAVE.own.includes(id))}</div>`;
+  if (shopTab === 'guns') for (const [id, w] of Object.entries(GUNS))
+    rows += `<div class="item"><img src="${THUMBS[w.model]}"><div><div class="nm">${w.name}</div><div class="st">Урон <b>${w.dmg}</b> · зарядов <b>${w.mag}</b> · перезарядка <b>${w.reload} с</b><br>${w.desc}</div></div>${btn(id, 'gun', w.price, SAVE.own.includes(id))}</div>`;
+  if (shopTab === 'armor') for (const [id, w] of Object.entries(ARMORS))
+    rows += `<div class="item"><img src="${THUMBS[id]}"><div><div class="nm">${w.name}</div><div class="st">Здоровье <b>${100 + w.hp}</b><br>${w.desc}</div></div>${btn(id, 'armor', w.price, SAVE.own.includes(id))}</div>`;
+  if (shopTab === 'rum') {
+    const full = SAVE.rum >= RUM.max;
+    rows += `<div class="item"><img src="${THUMBS[RUM.model]}"><div><div class="nm">${RUM.name}</div><div class="st">Лечит <b>${RUM.heal}</b> здоровья. В бою кнопка или Q.<br>В сумке: <b>${SAVE.rum} из ${RUM.max}</b></div></div>
+      <button class="ibtn${full || SAVE.gold < RUM.price ? ' off' : ''}" data-rum="1">${full ? 'Сумка полна' : RUM.price + ' зол.'}</button></div>`;
+  }
+  ov.innerHTML = `<div class="card wide"><h1>Лавка Генри</h1><div class="gold">${COIN_SVG}${SAVE.gold}</div>
+    <div class="tabs">${tabs.map(([k, n]) => `<button class="tab${k === shopTab ? ' on' : ''}" data-tab="${k}">${n}</button>`).join('')}</div>
+    ${rows}<button class="btn sec" id="close">В порт</button></div>`;
+  ov.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { shopTab = b.dataset.tab; openShop(); });
+  ov.querySelectorAll('[data-buy]').forEach(b => b.onclick = () => {
+    const [slot, id] = b.dataset.buy.split(':'), w = (slot === 'saber' ? SABERS : slot === 'gun' ? GUNS : ARMORS)[id];
+    if (SAVE.gold < w.price) { sfxNo(); return; }
+    SAVE.gold -= w.price; SAVE.own.push(id); SAVE[slot] = id; saveGame(); sfxBuy(); dressCap(); capPose(); openShop();
+  });
+  ov.querySelectorAll('[data-take]').forEach(b => b.onclick = () => {
+    const [slot, id] = b.dataset.take.split(':'); SAVE[slot] = id; saveGame(); dressCap(); capPose(); openShop();
+  });
+  ov.querySelectorAll('[data-rum]').forEach(b => b.onclick = () => {
+    if (SAVE.rum >= RUM.max || SAVE.gold < RUM.price) { sfxNo(); return; }
+    SAVE.gold -= RUM.price; SAVE.rum++; saveGame(); sfxBuy(); openShop();
+  });
+  $('close').onclick = () => { ov.className = 'hide'; };
+}
+function sfxBuy() {
+  if (!AC || muted) return;
+  for (let i = 0; i < 3; i++) { const t = AC.currentTime + i * 0.07, o = AC.createOscillator(), g = AC.createGain();
+    o.type = 'triangle'; o.frequency.setValueAtTime(1500 + i * 380, t); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g); g.connect(MASTER); o.start(t); o.stop(t + 0.2); }
+}
+function sfxNo() { sfxEmpty(); }
+
+// ----- карта -----
+let mapSel = 0;
+const unlocked = i => i === 0 || SAVE.won[i - 1];
+function openMap() {
+  ov.className = '';
+  if (!unlocked(mapSel)) mapSel = 0;
+  const I = ISLES[mapSel];
+  const isl = ISLES.map((it, i) => {
+    const op = unlocked(i), sel = i === mapSel;
+    const r = it.mr, x = it.mx, y = it.my;
+    const blob = `M${x - r} ${y} C${x - r} ${y - r * 0.8} ${x - r * 0.2} ${y - r * 0.9} ${x + r * 0.2} ${y - r * 0.85} C${x + r} ${y - r * 0.7} ${x + r * 1.05} ${y - r * 0.1} ${x + r * 0.9} ${y + r * 0.35} C${x + r * 0.6} ${y + r * 0.9} ${x - r * 0.5} ${y + r * 0.85} ${x - r} ${y}Z`;
+    return `<g class="isl" data-isl="${i}" opacity="${op ? 1 : 0.55}">
+      ${sel ? `<path d="${blob}" fill="none" stroke="#fff3c0" stroke-width="7" opacity=".9"/>` : ''}
+      <path d="${blob}" fill="${['#e8cf8c', '#cfc6a8', '#a99a86'][i]}" stroke="#7a5a2e" stroke-width="2.5"/>
+      <path d="M${x - r * 0.45} ${y + 2} q${r * 0.4} ${-r * 0.55} ${r * 0.9} ${-r * 0.1}" fill="${['#6fb548', '#7d9a6a', '#6a6a52'][i]}" stroke="none"/>
+      ${SAVE.won[i] ? `<path d="M${x - 7} ${y - 7}l14 14M${x + 7} ${y - 7}l-14 14" stroke="#c0281e" stroke-width="5" stroke-linecap="round"/>` : `<text x="${x}" y="${y + 6}" text-anchor="middle" font-size="${op ? 18 : 22}" font-weight="900" fill="#5a2a08">${op ? i + 1 : '?'}</text>`}
+      <text x="${x}" y="${y + r + 16}" text-anchor="middle" font-size="12" font-weight="900" fill="#4a2a0a" stroke="#e6d6aa" stroke-width="4" paint-order="stroke">${op ? it.name : 'Не открыт'}</text></g>`;
+  }).join('');
+  const route = `M34 196 C70 170 70 140 ${ISLES[0].mx - 20} ${ISLES[0].my + 18} M${ISLES[0].mx + 24} ${ISLES[0].my + 6} C140 140 150 170 ${ISLES[1].mx - 28} ${ISLES[1].my + 6} M${ISLES[1].mx + 18} ${ISLES[1].my - 24} C220 110 230 100 ${ISLES[2].mx - 26} ${ISLES[2].my + 18}`;
+  const stars = '★'.repeat(I.stars) + '☆'.repeat(3 - I.stars);
+  const op = unlocked(mapSel);
+  ov.innerHTML = `<div class="card wide"><h1>Карта островов</h1>
+    <svg class="mapsvg" viewBox="0 0 320 220">
+      <defs><pattern id="wv" width="26" height="14" patternUnits="userSpaceOnUse"><path d="M2 9q4-4 8 0t8 0" fill="none" stroke="#9bb8a8" stroke-width="1.2"/></pattern></defs>
+      <rect width="320" height="220" fill="#d9c79a"/><rect width="320" height="220" fill="url(#wv)" opacity=".7"/>
+      <path d="${route}" fill="none" stroke="#8a3a1a" stroke-width="2.5" stroke-dasharray="6 6" stroke-linecap="round"/>
+      <g><rect x="12" y="190" width="40" height="22" rx="4" fill="#a8743f" stroke="#5a3a1a" stroke-width="2"/><text x="32" y="205" text-anchor="middle" font-size="11" font-weight="900" fill="#fff3c0">Порт</text></g>
+      ${isl}
+      <g transform="translate(292 30)"><circle r="18" fill="#efe0b8" stroke="#7a5a2e" stroke-width="2"/><path d="M0-15l4 15-4 15-4-15z" fill="#b8320f"/><text y="-20" text-anchor="middle" font-size="10" font-weight="900" fill="#5a2a08">С</text></g>
+    </svg>
+    <div class="islinfo"><div class="t">${op ? I.name : 'Остров не открыт'}<span>${stars}</span></div>
+      <p>${op ? I.desc : 'Сначала зачисти предыдущий остров.'}</p>
+      ${op ? `<div class="row"><span>Волн</span><span>${I.waves.length} (зомби: ${I.waves.reduce((a, b) => a + b, 0)})</span></div>
+      <div class="row"><span>Здоровье зомби</span><span>${I.zhp}</span></div>
+      <div class="row"><span>Клад</span><span>×${I.gold}</span></div>
+      ${SAVE.won[mapSel] ? '<div class="row"><span>Уже зачищен</span><span>зомби вернулись</span></div>' : ''}` : ''}
+    </div>
+    <button class="btn${op ? '' : ' off'}" id="sail">Отплыть</button>
+    <button class="btn sec" id="close">В порт</button></div>`;
+  ov.querySelectorAll('[data-isl]').forEach(g => g.addEventListener('click', () => { mapSel = +g.dataset.isl; openMap(); }));
+  $('sail').onclick = () => { if (op) { audioInit(); sail(mapSel); } };
+  $('close').onclick = () => { ov.className = 'hide'; };
+}
+function sail(i) {
+  ov.className = 'hide';
+  fadeTo(ISLES[i].name, () => {
+    MODE = 'island'; PORT.visible = false; ISLAND.visible = true;
+    newGame((Math.random() * 1e9) | 0, i); setHud('island'); lastHud = {};
+    showIntro();
+  });
+}
+
 // ================== Экраны ==================
 function showIntro() {
   ov.className = '';
   ov.innerHTML = `<div class="card">
-    <h1>Пираты против зомби</h1><h2>3D-тест · рабочее название</h2>
-    <p>Ты высадился на остров. Тут клад — и зомби. Перебей всех, найди крестик и забери золото.</p>
+    <h1>${ISLE.name}</h1><h2>${'★'.repeat(ISLE.stars)}${'☆'.repeat(3 - ISLE.stars)}</h2>
+    <p>${ISLE.desc}</p>
     <div class="hint"><b>Телефон:</b>палец слева — бег, тап по экрану — выстрел, кнопка — сабля.
-    <b>Компьютер:</b>WASD — бег, мышь — прицел и выстрел, пробел или правая кнопка — сабля, M — звук.</div>
+    <b>Компьютер:</b>WASD — бег, мышь — прицел и выстрел, пробел или правая кнопка — сабля${SAVE.rum ? ', Q — ром' : ''}, M — звук.</div>
     <button class="btn" id="go">Высадиться</button></div>`;
   $('go').onclick = () => { audioInit(); ov.className = 'hide'; G.state = 'fight'; startWave(0); };
 }
@@ -1069,14 +1490,19 @@ function statsHTML() {
 function win() {
   if (G.state === 'win') return;
   G.state = 'win';
+  const first = !SAVE.won[ISLE_I];
+  const total = G.gold + G.bounty;
+  SAVE.gold += total; SAVE.won[ISLE_I] = true; saveGame();
+  const next = ISLE_I + 1 < ISLES.length && first ? ISLES[ISLE_I + 1].name : '';
   setTimeout(() => {
     ov.className = '';
     ov.innerHTML = `<div class="card"><h1>Остров зачищен!</h1>
-      <p style="font-size:22px;font-weight:900;color:#8a5200">Клад: +${G.gold} золота</p>
+      <div class="stats"><div><span>Клад</span><b>+${G.gold}</b></div><div><span>За зомби</span><b>+${G.bounty}</b></div>
+      <div><span>Всего золота</span><b>${SAVE.gold}</b></div></div>
       ${statsHTML()}
-      <p>Попугай доволен и требует свою долю.</p>
-      <button class="btn" id="again">Следующий остров</button></div>`;
-    $('again').onclick = () => { audioInit(); newGame((Math.random() * 1e9) | 0); ov.className = 'hide'; G.state = 'fight'; startWave(0); };
+      <p>${next ? 'На карте открылся ' + next + '!' : ISLE_I === ISLES.length - 1 && first ? 'Все острова зачищены! Попугай требует новых.' : 'Попугай доволен и требует свою долю.'}</p>
+      <button class="btn" id="again">В порт</button></div>`;
+    $('again').onclick = () => { audioInit(); fadeTo('Порт', () => goPort()); };
   }, 900);
 }
 function lose() {
@@ -1085,28 +1511,35 @@ function lose() {
   setTimeout(() => {
     ov.className = '';
     ov.innerHTML = `<div class="card"><h1>Тебя сожрали</h1>
-      <p>Попугай улетел искать капитана получше.</p>
+      <p>Добыча с этого острова пропала. Золото в порту цело.</p>
       ${statsHTML()}
-      <button class="btn" id="again">Ещё раз</button></div>`;
-    $('again').onclick = () => { audioInit(); newGame(SEED); ov.className = 'hide'; G.state = 'fight'; startWave(0); };
+      <button class="btn" id="again">Ещё раз</button>
+      <button class="btn sec" id="toport">В порт</button></div>`;
+    $('again').onclick = () => { audioInit(); newGame((Math.random() * 1e9) | 0, ISLE_I); lastHud = {}; ov.className = 'hide'; G.state = 'fight'; startWave(0); };
+    $('toport').onclick = () => { audioInit(); fadeTo('Порт', () => goPort()); };
   }, 1400);
 }
+$('bshop').onclick = () => { audioInit(); openShop(); };
+$('bmap').onclick = () => { audioInit(); openMap(); };
 
 // ================== Цикл ==================
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
+  if (MODE === 'port') { try { renderPort(dt); } catch (err) { console.error(err); } return; }
   if (!G) return;
   try { const n = window.TURBO || 1; for (let i = 0; i < n && G; i++) update(dt); render(dt * (window.TURBO || 1)); }
   catch (err) { console.error(err); }
 }
-window.PZ = { win, lose, spawnZombie, startWave, newGame, shootAt, saber, BODY, toScreen };
+window.PZ = { win, lose, spawnZombie, startWave, newGame, shootAt, saber, BODY, toScreen, sail, goPort, openShop, openMap, useRum, SAVE, saveGame, ISLES };
 (async () => {
   try { await loadModels(); }
   catch (e) { ov.innerHTML = '<div class="card"><h1>Ошибка</h1><p>Не загрузились модели. Обнови страницу.</p></div>'; console.error(e); return; }
-  newGame(SEED);
-  showIntro();
+  makeThumbs();
+  newGame(SEED, 0);
+  buildPort();
+  goPort();
   requestAnimationFrame(frame);
 })();
 </script>
