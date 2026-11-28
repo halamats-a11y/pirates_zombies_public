@@ -1,11 +1,11 @@
 // Карт-гонки: рендер, меню, камера, ввод, HUD.
 import * as THREE from 'three';
-import { MODELS, COLORS, HELMETS, TRACKS, DIFFS, LAPS_OPT, RIVALS_OPT, Save, Records } from './data.js';
+import { MODELS, COLORS, HELMETS, TRACKS, DIFFS, LAPS_OPT, RIVALS_OPT, Save, Records, Career, LEAGUES, POINTS, PRIZE, CUP_PRIZE, UPGRADES, UP_PRICES, trackOpen } from './data.js';
 import { buildTrack, trackSvgPath, angDiff } from './track.js';
 import { buildWorld, THEMES, canvasTex, PROP_LIST } from './world.js';
 import { loadProps } from './props.js';
 import { loadKarts, kartThumb } from './kart.js';
-import { createRace, fmt, MAXV } from './race.js';
+import { createRace, makeRoster, fmt, MAXV } from './race.js';
 import { Sound } from './sound.js';
 
 const $ = id => document.getElementById(id);
@@ -59,6 +59,7 @@ function clearFx() { skids.count = 0; skidI = 0; for (const p of SMOKE) { p.life
 // ================== трасса и гонка ==================
 let track = null, T = null, world = null, theme = null, race = null;
 let mode = 'menu';   // 'menu' — экраны поверх 3D, 'race' — заезд
+let ctx = 'quick';   // 'quick' — быстрая гонка, 'career' — гонка кубка
 let paused = false, shake = 0;
 
 function setTrack(id) {
@@ -78,8 +79,14 @@ function setTrack(id) {
   setupMinimap(); clearFx();
 }
 function raceOpts() {
-  return { laps: Save.get('laps'), rivals: Save.get('rivals'), diff: Save.get('diff'), model: Save.get('model'), color: Save.get('color'), helmet: Save.get('helmet') };
+  const look = { color: Save.get('color'), helmet: Save.get('helmet') };
+  if (ctx === 'career') {
+    const cup = Career.d.cup, L = LEAGUES.find(l => l.id === (cup ? cup.league : Career.d.unlocked)) || LEAGUES[0];
+    return { ...look, laps: L.laps, rivals: L.rivals, diff: { skill: L.skill, err: L.err }, model: Career.d.kart, stats: Career.stats(), roster: cup && cup.roster };
+  }
+  return { ...look, laps: Save.get('laps'), rivals: Save.get('rivals'), diff: Save.get('diff'), model: Save.get('model') };
 }
+const quickTrackId = () => Save.get('track').replace(/_r$/, '') + (Save.get('rev') && trackOpen({ rev: true }) ? '_r' : '');
 const raceUI = {
   big, flash, shake: v => { shake = Math.max(shake, v); },
   hint: k => { if (msgT > 0.3) return; flash(k === 'stuck' ? (IS_TOUCH ? 'Застрял? Жми ТОРМ — задний ход' : 'Застрял? S — задний ход') : 'Не туда! Разворачивайся'); },
@@ -216,6 +223,10 @@ function bindSeg(onChange) {
   }));
 }
 
+function toQuick() {
+  if (ctx === 'quick' && track && track.id === quickTrackId()) return;
+  ctx = 'quick'; setTrack(quickTrackId()); newRace(); snapCamera();
+}
 function mainMenu() {
   Sound.music('menu');
   screen('main', `
@@ -224,14 +235,15 @@ function mainMenu() {
     <div class="grow"></div>
     <button class="btn big" id="b_quick"><span class="ic">🏁</span>Быстрая гонка</button>
     <button class="btn alt" id="b_kart"><span class="ic">🎨</span>Мой карт</button>
-    <button class="btn alt off" id="b_career"><span class="ic">🏆</span>Карьера<span class="soon">скоро</span></button>
+    <button class="btn alt" id="b_career"><span class="ic">🏆</span>Карьера${Career.d.money ? `<span class="soon">💰 ${money(Career.d.money)}</span>` : ''}</button>
     <button class="btn alt off" id="b_endless"><span class="ic">🛣️</span>Бесконечная дорога<span class="soon">скоро</span></button>
     <button class="btn alt" id="b_set"><span class="ic">⚙️</span>Настройки</button>
     <div class="tiny">Модели: Kenney.nl (CC0)</div>`);
-  $('b_quick').onclick = quickMenu;
-  $('b_kart').onclick = () => garage(mainMenu);
+  $('b_quick').onclick = () => { toQuick(); quickMenu(); };
+  $('b_kart').onclick = () => { toQuick(); garage(mainMenu); };
+  $('b_career').onclick = () => careerMenu();
   $('b_set').onclick = () => settings(mainMenu);
-  $('b_career').onclick = $('b_endless').onclick = () => toast('Этот режим появится в следующих обновлениях');
+  $('b_endless').onclick = () => toast('Этот режим появится в следующих обновлениях');
 }
 function toast(t) {
   const d = document.createElement('div'); d.textContent = t;
@@ -240,8 +252,8 @@ function toast(t) {
 }
 function trackCard(t) {
   const p = trackSvgPath(t.pts, 100, 12), th = THEMES[t.theme];
-  const rec = Records.best(t.id, Save.get('laps'));
-  return `<button class="trk ${t.id === Save.get('track') ? 'on' : ''}" data-t="${t.id}">
+  const rec = Records.best(quickTrackId().replace(/^[a-z]+/, t.id), Save.get('laps'));
+  return `<button class="trk ${t.id === Save.get('track').replace(/_r$/, '') ? 'on' : ''}" data-t="${t.id}">
     <svg viewBox="0 0 100 100" style="background:${th.ground[0]}"><path d="${p.d}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round"/><path d="${p.d}" fill="none" stroke="#4a4d55" stroke-width="5.5" stroke-linejoin="round"/><circle cx="${p.sx}" cy="${p.sz}" r="5" fill="#ffcf33" stroke="#1b1f2a" stroke-width="1.5"/></svg>
     <span><b>${t.name}</b><small>${t.desc}</small><small class="rec">${rec ? '🏆 Рекорд: ' + fmt(rec) : ''}</small></span></button>`;
 }
@@ -249,7 +261,8 @@ function quickMenu() {
   Sound.music('menu');
   screen('quick', `
     <h1>Быстрая гонка</h1><h2>Выбери трассу и правила заезда</h2>
-    <div class="lbl">Трасса</div><div class="tracks">${TRACKS.map(trackCard).join('')}</div>
+    <div class="lbl">Трасса</div><div class="tracks">${TRACKS.filter(t => !t.rev).map(trackCard).join('')}</div>
+    <div class="lbl">Направление</div><div class="seg" id="dir"><button data-r="0" class="${quickTrackId().endsWith('_r') ? '' : 'on'}">Обычное</button><button data-r="1" class="${quickTrackId().endsWith('_r') ? 'on' : ''}">${trackOpen({ rev: true }) ? '' : '🔒 '}Обратное</button></div>
     <div class="lbl">Круги</div>${seg('laps', LAPS_OPT)}
     <div class="lbl">Соперники</div>${seg('rivals', RIVALS_OPT)}
     <div class="lbl">Сложность</div>${seg('diff', DIFFS.map(d => d.id), DIFFS.map(d => d.name))}
@@ -258,9 +271,14 @@ function quickMenu() {
     <button class="btn big" id="b_go">Поехали!</button>
     <div class="row2"><button class="btn alt" id="b_kart">🎨 Мой карт</button><button class="btn alt" id="b_back">Назад</button></div>`, mainMenu);
   ui.querySelectorAll('.trk').forEach(b => b.onclick = () => {
-    if (b.dataset.t === Save.get('track')) return;
+    if (b.dataset.t === Save.get('track').replace(/_r$/, '')) return;
     Save.set('track', b.dataset.t); ui.querySelectorAll('.trk').forEach(x => x.classList.toggle('on', x === b));
-    setTrack(b.dataset.t); newRace(); snapCamera();
+    setTrack(quickTrackId()); newRace(); snapCamera();
+  });
+  ui.querySelectorAll('#dir button').forEach(b => b.onclick = () => {
+    if (b.dataset.r === '1' && !trackOpen({ rev: true })) { toast('Обратные трассы открываются в карьере: займи место в тройке в Кубке Новичка'); return; }
+    Save.set('rev', +b.dataset.r); const sc = ui.querySelector('.screen').scrollTop;
+    setTrack(quickTrackId()); newRace(); snapCamera(); quickMenu(); ui.querySelector('.screen').scrollTop = sc;
   });
   bindSeg((k) => { newRace(); if (k === 'laps') { const sc = ui.querySelector('.screen').scrollTop; quickMenu(); ui.querySelector('.screen').scrollTop = sc; } });
   $('b_go').onclick = () => startRace();
@@ -269,11 +287,13 @@ function quickMenu() {
 }
 function garage(back) {
   const col = () => (COLORS.find(c => c.id === Save.get('color')) || COLORS[0]);
+  const car = ctx === 'career';
   const render = () => {
     screen('garage', `
-      <h1>Мой карт</h1><h2>Модель, краска и шлем — меняй сколько хочешь</h2>
-      <div class="lbl">Модель</div>
+      <h1>${car ? 'Покраска' : 'Мой карт'}</h1><h2>${car ? 'Краска и шлем — бесплатно, меняй сколько хочешь' : 'Модель, краска и шлем — меняй сколько хочешь'}</h2>
+      ${car ? `<div class="kp one"><img src="${kartThumb(Career.d.kart, col().hex, HELMETS[Save.get('helmet')])}" alt=""></div>` : `<div class="lbl">Модель</div>
       <div class="kp">${MODELS.map(m => `<button data-m="${m.id}" class="${m.id === Save.get('model') ? 'on' : ''}"><img src="${kartThumb(m.id, col().hex, HELMETS[Save.get('helmet')])}" alt=""><span>${m.name}</span></button>`).join('')}</div>
+      <div class="tiny" style="text-align:left;margin-top:6px">В быстрой гонке все карты одинаковые по скорости. Разные характеристики — в карьере.</div>`}
       <div class="lbl">Краска · <span style="opacity:1;color:#fff">${col().name}</span></div>
       <div class="sw">${COLORS.map(c => `<button data-c="${c.id}" class="${c.id === col().id ? 'on' : ''}" style="background:${c.hex}" title="${c.name}"></button>`).join('')}</div>
       <div class="lbl">Шлем</div>
@@ -302,9 +322,181 @@ function settings(back) {
   $('b_done').onclick = back;
 }
 
+// ================== карьера ==================
+const money = n => Math.round(n).toLocaleString('ru-RU');
+const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 && m < 20 ? c : k === 1 ? a : k > 1 && k < 5 ? b : c; };
+const trackById = id => TRACKS.find(t => t.id === id);
+const myHex = () => (COLORS.find(c => c.id === Save.get('color')) || COLORS[0]).hex;
+// полоски характеристик (шкала — от стокового Ооби до максимума)
+const BAR = { v: [0.97, 1.12], a: [0.95, 1.42], t: [0.95, 1.24] };
+function statBars(st, cmp) {
+  return `<div class="bars">${[['v', 'Скорость'], ['a', 'Разгон'], ['t', 'Повороты']].map(([k, n]) => {
+    const f = x => clamp((x - BAR[k][0]) / (BAR[k][1] - BAR[k][0]), 0.04, 1) * 100;
+    return `<div><span>${n}</span><i><b style="width:${f(st[k])}%"></b>${cmp ? `<u style="width:${f(cmp[k])}%"></u>` : ''}</i></div>`;
+  }).join('')}</div>`;
+}
+function toCareer() {
+  const cup = Career.d.cup, L = LEAGUES.find(l => l.id === (cup ? cup.league : Career.d.unlocked)) || LEAGUES[0];
+  const tid = cup ? L.tracks[cup.idx] : L.tracks[0];
+  const changed = ctx !== 'career' || !track || track.id !== tid;
+  ctx = 'career';
+  if (changed) { setTrack(tid); newRace(); snapCamera(); } else newRace();
+}
+function careerMenu() {
+  Sound.music('menu'); toCareer();
+  const d = Career.d, m = MODELS.find(x => x.id === d.kart);
+  const lg = LEAGUES.map(L => {
+    const open = d.unlocked >= L.id, cup = d.cup && d.cup.league === L.id ? d.cup : null, best = d.best[L.id];
+    const info = `${L.tracks.length} ${plural(L.tracks.length, 'гонка', 'гонки', 'гонок')} · ${L.laps} ${plural(L.laps, 'круг', 'круга', 'кругов')} · ${L.rivals} соперников`;
+    const st = !open ? `🔒 Займи место в тройке в ${LEAGUES[L.id - 2].loc}` : cup ? `▶ Идёт: гонка ${cup.idx + 1} из ${L.tracks.length}` : best ? `Лучший итог: ${best} место${best === 1 ? ' 🏆' : ''}` : `Приз за победу: 💰 ${money(CUP_PRIZE[0] * L.mult)}`;
+    return `<button class="lg ${open ? '' : 'lock'} ${cup ? 'on' : ''}" data-l="${L.id}"><span class="li">${L.ic}</span><span><b>${L.name}</b><small>${info}</small><small class="st">${st}</small></span></button>`;
+  }).join('');
+  screen('career', `
+    <div class="ctop"><h1>Карьера</h1><div class="money">💰 ${money(d.money)}</div></div>
+    <h2>Выигрывай кубки, зарабатывай и прокачивай карт</h2>
+    <div class="mykart"><img src="${kartThumb(d.kart, myHex(), HELMETS[Save.get('helmet')])}" alt=""><div><b>${m.name}</b>${statBars(Career.stats())}</div></div>
+    <div class="lbl">Кубки</div><div class="tracks">${lg}</div>
+    <div class="grow"></div>
+    <div class="row2"><button class="btn" id="b_shop">🔧 Гараж</button><button class="btn alt" id="b_paint">🎨 Покраска</button></div>
+    <button class="btn alt" id="b_back">Назад</button>
+    <div class="tiny">Гонок: ${d.races} · побед: ${d.wins}</div>`, () => { toQuick(); mainMenu(); });
+  ui.querySelectorAll('.lg').forEach(b => b.onclick = () => {
+    const L = LEAGUES.find(l => l.id === +b.dataset.l);
+    if (d.unlocked < L.id) { toast(`Сначала займи место в тройке в ${LEAGUES[L.id - 2].loc}`); return; }
+    cupScreen(L);
+  });
+  $('b_shop').onclick = () => shop();
+  $('b_paint').onclick = () => garage(careerMenu);
+  $('b_back').onclick = () => { toQuick(); mainMenu(); };
+}
+function standingsRows(cup, hi) {
+  const rows = [{ name: 'Ты', color: myHex(), me: true }, ...cup.roster.map(r => ({ name: r.name, color: r.color }))]
+    .map(r => ({ ...r, pts: cup.pts[r.me ? 'ME' : r.name] || 0, add: hi ? hi[r.me ? 'ME' : r.name] || 0 : 0 }))
+    .sort((a, b) => b.pts - a.pts || (a.me ? -1 : 1));
+  return rows;
+}
+function standingsTable(cup, hi) {
+  return `<table class="res">${standingsRows(cup, hi).map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}.</td><td><span class="dot" style="background:${x.color}"></span>${x.name}</td><td>${x.add ? `<span class="plus">+${x.add}</span> ` : ''}${x.pts} ${plural(x.pts, 'очко', 'очка', 'очков')}</td></tr>`).join('')}</table>`;
+}
+function cupScreen(L) {
+  const d = Career.d, cup = d.cup && d.cup.league === L.id ? d.cup : null, other = d.cup && d.cup.league !== L.id;
+  const list = L.tracks.map((id, i) => { const t = trackById(id), done = cup && i < cup.idx, cur = cup ? i === cup.idx : i === 0; return `<div class="cr ${done ? 'done' : ''} ${cur ? 'cur' : ''}"><i>${done ? '✓' : i + 1}</i>${t.name}</div>`; }).join('');
+  const next = trackById(L.tracks[cup ? cup.idx : 0]);
+  if (track.id !== next.id) { setTrack(next.id); newRace(); snapCamera(); }
+  screen('cup', `
+    <div class="ctop"><h1>${L.ic} ${L.name}</h1></div>
+    <h2>${L.laps} ${plural(L.laps, 'круг', 'круга', 'кругов')} · ${L.rivals} соперников · очки: ${POINTS.slice(0, 3).join(' / ')}…</h2>
+    <div class="crs">${list}</div>
+    ${cup ? `<div class="lbl">Таблица кубка</div>${standingsTable(cup)}` : `<div class="prize">Призы за кубок: 🥇 ${money(CUP_PRIZE[0] * L.mult)} · 🥈 ${money(CUP_PRIZE[1] * L.mult)} · 🥉 ${money(CUP_PRIZE[2] * L.mult)}<br>За гонку: до 💰 ${money(PRIZE[0] * L.mult)}</div>`}
+    ${other ? `<div class="warn">Начатый «${LEAGUES.find(l => l.id === d.cup.league).name}» будет сброшен</div>` : ''}
+    <div class="grow"></div>
+    <button class="btn big" id="b_go">${cup ? `Гонка ${cup.idx + 1}: ${next.name}` : 'Начать кубок'}</button>
+    <div class="row2">${cup ? '<button class="btn alt" id="b_quit">Бросить кубок</button>' : ''}<button class="btn alt" id="b_back">Назад</button></div>`, careerMenu);
+  $('b_go').onclick = () => {
+    if (!cup) { d.cup = { league: L.id, idx: 0, pts: {}, roster: makeRoster(L.rivals, { skill: L.skill }, myHex()) }; Career.save(); }
+    setTrack(L.tracks[d.cup.idx]); newRace(); startRace();
+  };
+  $('b_back').onclick = careerMenu;
+  if (cup) $('b_quit').onclick = () => { if ($('b_quit').dataset.sure) { d.cup = null; Career.save(); careerMenu(); } else { $('b_quit').dataset.sure = 1; $('b_quit').textContent = 'Точно бросить?'; } };
+}
+function careerResults(r) {
+  const d = Career.d, cup = d.cup, L = LEAGUES.find(l => l.id === cup.league);
+  const earned = PRIZE[r.place - 1] * L.mult, add = {};
+  r.rows.forEach((x, i) => { const k = x.me ? 'ME' : x.name; add[k] = POINTS[i] || 0; cup.pts[k] = (cup.pts[k] || 0) + add[k]; });
+  d.money += earned; d.races++; if (r.place === 1) d.wins++;
+  const tName = track.name; cup.idx++;
+  const last = cup.idx >= L.tracks.length;
+  let fin = null;
+  if (last) {
+    const place = standingsRows(cup).findIndex(x => x.me) + 1, prize = place <= 3 ? CUP_PRIZE[place - 1] * L.mult : 0;
+    d.money += prize; d.best[L.id] = Math.min(d.best[L.id] || 99, place);
+    const unlock = place <= 3 && d.unlocked === L.id && L.id < LEAGUES.length;
+    if (unlock) d.unlocked = L.id + 1;
+    fin = { place, prize, unlock, table: standingsTable(cup, add) };
+    d.cup = null;
+  }
+  Career.save();
+  Records.submit(track.id, r.laps, r.time, r.bestLap);
+  const winner = r.rows[0];
+  const rows = r.rows.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}.</td><td><span class="dot" style="background:${x.color}"></span>${x.name}</td><td class="${x.time == null ? 'est' : ''}">${x.time != null ? (i === 0 ? fmt(x.time) : '+' + (x.time - winner.time).toFixed(1) + ' с') : '≈ ' + fmt(x.est)}</td><td><span class="plus">+${POINTS[i] || 0}</span></td></tr>`).join('');
+  screen('results', `
+    <div class="place">${r.place}<small>/${r.rows.length}</small></div>
+    <h1>${r.place === 1 ? 'Победа!' : r.place <= 3 ? 'На подиуме!' : r.place + ' место'}</h1><h2>${L.name} · гонка ${cup.idx} из ${L.tracks.length} · ${tName}</h2>
+    <div class="stat"><div><span class="lb">Награда</span><b>💰 +${money(earned)}</b></div><div><span class="lb">Очки</span><b>+${POINTS[r.place - 1] || 0}</b></div><div><span class="lb">Лучший круг</span><b>${fmt(r.bestLap)}</b></div></div>
+    <table class="res">${rows}</table>
+    <button class="btn" id="b_next">${last ? 'Итоги кубка' : 'Дальше'}</button>`, null, true);
+  $('b_next').onclick = () => last ? cupFinal(L, fin) : cupAfter(L, add);
+}
+function cupAfter(L, add) {
+  const cup = Career.d.cup, next = trackById(L.tracks[cup.idx]);
+  screen('cupt', `<h1>Таблица кубка</h1><h2>${L.name} · после ${cup.idx} ${plural(cup.idx, 'гонки', 'гонок', 'гонок')} из ${L.tracks.length}</h2>
+    ${standingsTable(cup, add)}
+    <button class="btn" id="b_go">Гонка ${cup.idx + 1}: ${next.name}</button>
+    <div class="row2"><button class="btn alt" id="b_shop">🔧 Гараж</button><button class="btn alt" id="b_menu">В карьеру</button></div>`, null, true);
+  $('b_go').onclick = () => { setTrack(next.id); newRace(); startRace(); };
+  $('b_shop').onclick = () => { leaveRace(); shop(() => cupScreen(L)); };
+  $('b_menu').onclick = toMenu;
+}
+function cupFinal(L, fin) {
+  const msg = fin.place === 1 ? 'Кубок твой! 🏆' : fin.place <= 3 ? 'Призовое место!' : 'Без призов в этот раз';
+  const nextL = LEAGUES.find(l => l.id === L.id + 1);
+  screen('cupf', `<div class="place">${fin.place}<small> место</small></div><h1>${msg}</h1><h2>${L.name} завершён</h2>
+    ${fin.prize ? `<div class="prize big">Приз за кубок: 💰 +${money(fin.prize)}</div>` : '<div class="prize">Займи место в тройке, чтобы получить приз и открыть следующий кубок</div>'}
+    ${fin.unlock ? `<div class="prize gold">🔓 Открыт «${nextL.name}»${L.id === 1 ? ' и обратные трассы в быстрой гонке' : ''}!</div>` : ''}
+    ${fin.table}
+    <div class="row2"><button class="btn" id="b_shop">🔧 Гараж</button><button class="btn alt" id="b_menu">В карьеру</button></div>`, null, true);
+  if (fin.place <= 3) Sound.fanfare(fin.place === 1);
+  $('b_shop').onclick = () => { leaveRace(); shop(); };
+  $('b_menu').onclick = toMenu;
+}
+// выйти из заезда в меню без перехода на другой экран
+function leaveRace() {
+  mode = 'menu'; paused = false; resultsShown = false;
+  document.body.classList.remove('racing'); Sound.silence();
+  $('big').classList.remove('on'); $('msg').classList.remove('on');
+  clearFx(); newRace(); cam.orbit = 0;
+}
+function shop(back = careerMenu) {
+  const d = Career.d;
+  const render = (sel = d.kart) => {
+    const m = MODELS.find(x => x.id === sel), owned = !!d.owned[sel];
+    const cards = MODELS.map(k => `<button data-k="${k.id}" class="${k.id === sel ? 'on' : ''}"><img src="${kartThumb(k.id, myHex(), HELMETS[Save.get('helmet')])}" alt=""><span>${k.name}</span><small>${d.owned[k.id] ? (k.id === d.kart ? '✓ твой' : 'есть') : '💰 ' + money(k.price)}</small></button>`).join('');
+    const ups = owned ? UPGRADES.map(u => {
+      const lv = Career.lvl(sel, u.id), price = UP_PRICES[lv];
+      return `<div class="up"><span class="ui">${u.ic}</span><div><b>${u.name}</b><small>${u.desc}</small><div class="pips">${[0, 1, 2, 3, 4].map(i => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
+        <button class="btn ${price == null ? 'alt' : d.money >= price ? '' : 'alt'}" data-u="${u.id}" ${price == null ? 'disabled' : ''}>${price == null ? 'МАКС' : '💰 ' + money(price)}</button></div>`;
+    }).join('') : '';
+    screen('shop', `
+      <div class="ctop"><h1>Гараж</h1><div class="money">💰 ${money(d.money)}</div></div>
+      <h2>Покупай карты и прокачивай их</h2>
+      <div class="kp shopk">${cards}</div>
+      <div class="kinfo"><b>${m.name}</b> — ${m.desc}</div>
+      ${statBars(Career.stats(sel), sel !== d.kart && owned ? null : null)}
+      ${owned ? (sel === d.kart ? '<div class="lbl">Прокачка</div>' + ups : `<button class="btn" id="b_sel">Выбрать ${m.name}</button><div class="lbl">Прокачка</div>${ups}`)
+        : `<button class="btn ${d.money >= m.price ? '' : 'alt'}" id="b_buy">Купить за 💰 ${money(m.price)}</button>${d.money < m.price ? `<div class="tiny">Не хватает 💰 ${money(m.price - d.money)}</div>` : ''}`}
+      <div class="grow"></div>
+      <button class="btn alt" id="b_back">Назад</button>`, back);
+    ui.querySelectorAll('[data-k]').forEach(b => b.onclick = () => render(b.dataset.k));
+    ui.querySelectorAll('[data-u]').forEach(b => b.onclick = () => {
+      const lv = Career.lvl(sel, b.dataset.u), price = UP_PRICES[lv];
+      if (price == null) return;
+      if (d.money < price) { toast(`Не хватает 💰 ${money(price - d.money)}`); return; }
+      d.money -= price; (d.up[sel] = d.up[sel] || {})[b.dataset.u] = lv + 1; Career.save(); Sound.blip(880, 0.12); newRace(); render(sel);
+    });
+    if ($('b_buy')) $('b_buy').onclick = () => {
+      if (d.money < m.price) { toast(`Не хватает 💰 ${money(m.price - d.money)}`); return; }
+      d.money -= m.price; d.owned[sel] = true; d.kart = sel; Career.save(); Sound.fanfare(true); newRace(); render(sel);
+    };
+    if ($('b_sel')) $('b_sel').onclick = () => { d.kart = sel; Career.save(); newRace(); render(sel); };
+    $('b_back').onclick = back;
+  };
+  render();
+}
+
 // ================== заезд ==================
 function startRace() {
   Sound.init(); Sound.music('race');
+  if (ctx === 'quick' && track.id !== quickTrackId()) { setTrack(quickTrackId()); newRace(); }
   mode = 'race'; paused = false; resultsShown = false; ui.innerHTML = ''; screenName = ''; screenBack = null; viewShift = { x: 0, y: 0 };
   document.body.classList.add('racing');
   if (!race || race.state !== 'grid') newRace();
@@ -327,16 +519,18 @@ function toMenu() {
   document.body.classList.remove('racing'); Sound.silence();
   $('big').classList.remove('on'); $('msg').classList.remove('on');
   clearFx(); newRace(); cam.orbit = 0;
-  mainMenu();
+  if (ctx === 'career') careerMenu(); else mainMenu();
 }
 function showResults(r) {
   if (mode !== 'race') return;
   resultsShown = true;
+  if (ctx === 'career') return careerResults(r);
   const rec = Records.submit(track.id, r.laps, r.time, r.bestLap);
   const best = Records.best(track.id, r.laps), bestLap = Records.lap(track.id);
   const winner = r.rows[0];
-  const rows = r.rows.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}.</td><td><span class="dot" style="background:${x.color}"></span>${x.name}</td><td class="${x.time == null ? 'est' : ''}">${x.time != null ? (i === 0 ? fmt(x.time) : '+' + (x.time - winner.time).toFixed(1) + ' с') : '≈ ' + fmt(x.est)}</td></tr>`).join('');
-  const nextT = TRACKS[(TRACKS.indexOf(track) + 1) % TRACKS.length];
+  const rows0 = r.rows.map((x, i) => `<tr class="${x.me ? 'me' : ''}"><td>${i + 1}.</td><td><span class="dot" style="background:${x.color}"></span>${x.name}</td><td class="${x.time == null ? 'est' : ''}">${x.time != null ? (i === 0 ? fmt(x.time) : '+' + (x.time - winner.time).toFixed(1) + ' с') : '≈ ' + fmt(x.est)}</td></tr>`).join('');
+  const base = TRACKS.filter(t => !t.rev), nextT = base[(base.indexOf(TRACKS.find(t => t.id === track.id.replace(/_r$/, ''))) + 1) % base.length];
+  const rows = rows0;
   screen('results', `
     <div class="place">${r.place}<small>/${r.rows.length}</small></div>
     <h1>${r.place === 1 ? 'Победа!' : r.place <= 3 ? 'На подиуме!' : r.place + ' место'}</h1><h2>${track.name} · ${r.laps} ${r.laps === 1 ? 'круг' : r.laps < 5 ? 'круга' : 'кругов'}</h2>
@@ -345,7 +539,7 @@ function showResults(r) {
     <button class="btn" id="b_again">Ещё раз</button>
     <div class="row2"><button class="btn alt" id="b_next">→ ${nextT.name}</button><button class="btn alt" id="b_menu">В меню</button></div>`, null, true);
   $('b_again').onclick = () => { newRace(); startRace(); };
-  $('b_next').onclick = () => { Save.set('track', nextT.id); setTrack(nextT.id); newRace(); startRace(); };
+  $('b_next').onclick = () => { Save.set('track', nextT.id); Save.set('rev', 0); setTrack(nextT.id); newRace(); startRace(); };
   $('b_menu').onclick = toMenu;
 }
 
@@ -411,12 +605,12 @@ addEventListener('keydown', () => Sound.init(), { once: true });
   } catch (e) { $('ltxt').textContent = 'Не загрузились модели. Обнови страницу.'; console.error(e); return; }
   $('ltxt').textContent = 'Строим трассу…'; $('lbar').style.width = '90%';
   await new Promise(r => setTimeout(r, 30));
-  setTrack(Save.get('track')); newRace();
+  setTrack(quickTrackId()); newRace();
   resize(); cam.orbit = 0.6; snapCamera();
   $('lbar').style.width = '100%';
   const reopen = sessionStorage.getItem('kart_reopen'); sessionStorage.removeItem('kart_reopen');
   if (reopen === 'settings') settings(mainMenu); else mainMenu();
   requestAnimationFrame(frame);
   $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 450);
-  window.GAME = { renderer, snapCamera, get race() { return race; }, get mode() { return mode; }, keys, touchSt, startRace, toMenu, setTrack, newRace, get screen() { return screenName; } };
+  window.GAME = { renderer, snapCamera, careerMenu, get ctx() { return ctx; }, Career, get race() { return race; }, get mode() { return mode; }, keys, touchSt, startRace, toMenu, setTrack, newRace, get screen() { return screenName; } };
 })();

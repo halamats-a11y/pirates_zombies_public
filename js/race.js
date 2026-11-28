@@ -16,25 +16,31 @@ export const fmt = t => { if (t == null || !isFinite(t)) return '—'; const m =
 
 // opts: { laps, rivals, diff, model, color(id), helmet(index) }
 // ui: { big(text,dur), flash(text), shake(v), finished(result) }
+// случайные соперники: краски без повторов, модели по кругу, сила от сильного к слабому
+export function makeRoster(n, diff, myCol) {
+  const cols = shuffle(COLORS.filter(c => c.hex !== myCol)), names = shuffle([...RIVAL_NAMES]), models = shuffle(MODELS.map(m => m.id));
+  return Array.from({ length: n }, (_, i) => ({
+    name: names[i % names.length], color: cols[i % cols.length].hex, model: models[i % models.length],
+    helmet: HELMETS[(Math.random() * HELMETS.length) | 0],
+    skill: diff.skill[1] - (diff.skill[1] - diff.skill[0]) * (i / Math.max(1, n - 1)) + rnd(-0.01, 0.01)
+  }));
+}
+
 export function createRace(scene, T, world, opts, ui) {
   const NC = opts.rivals + 1, LAPS = opts.laps;
-  const diff = DIFFS.find(d => d.id === opts.diff) || DIFFS[1];
+  const diff = (typeof opts.diff === 'object' ? opts.diff : DIFFS.find(d => d.id === opts.diff)) || DIFFS[1];
+  const ST1 = { v: 1, a: 1, t: 1 };
   const myCol = (COLORS.find(c => c.id === opts.color) || COLORS[0]).hex;
 
-  // --- соперники: модели по кругу, краски без повторов ---
-  const cols = shuffle(COLORS.filter(c => c.hex !== myCol));
-  const names = shuffle([...RIVAL_NAMES]);
-  const models = shuffle(MODELS.map(m => m.id));
   const cars = [];
   const meMesh = makeKart(opts.model, myCol, HELMETS[opts.helmet] || '#ffffff');
   scene.add(meMesh);
-  cars.push({ k: 0, mesh: meMesh, name: 'Ты', color: myCol, ai: false, skill: 1 });
+  cars.push({ k: 0, mesh: meMesh, name: 'Ты', color: myCol, ai: false, skill: 1, st: opts.stats || ST1 });
+  // состав соперников: случайный или заданный (в кубке — одни и те же на все гонки)
+  const roster = opts.roster || makeRoster(NC - 1, diff, myCol);
   for (let k = 1; k < NC; k++) {
-    const c = cols[(k - 1) % cols.length], helmet = HELMETS[(Math.random() * HELMETS.length) | 0];
-    const mesh = makeKart(models[(k - 1) % models.length], c.hex, helmet); scene.add(mesh);
-    // сила: от сильного к слабому, с разбросом
-    const s = diff.skill[1] - (diff.skill[1] - diff.skill[0]) * ((k - 1) / Math.max(1, NC - 2)) + rnd(-0.01, 0.01);
-    cars.push({ k, mesh, name: names[k - 1], color: c.hex, ai: true, skill: s });
+    const r = roster[k - 1], mesh = makeKart(r.model, r.color, r.helmet); scene.add(mesh);
+    cars.push({ k, mesh, name: r.name, color: r.color, ai: true, skill: r.skill + rnd(-0.005, 0.005), st: ST1 });
   }
   const me = cars[0];
   const meRing = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.45, 40), new THREE.MeshBasicMaterial({ color: '#ffcf33', transparent: true, opacity: 0.85, depthWrite: false }));
@@ -79,7 +85,7 @@ export function createRace(scene, T, world, opts, ui) {
     // скорость: минимум профиля на ближайших метрах (успеть затормозить)
     const lead = Math.round((2 + sp * 0.12) / T.step); let vt = 1e9;
     for (let k = 0; k <= lead; k++) vt = Math.min(vt, LINE.v[(c.idx + k) % N]);
-    vt *= c.skill * (err ? c.errSp : 1) * (Math.abs(shift) > 1.5 ? 0.97 : 1);
+    vt *= c.skill * c.st.v * (err ? c.errSp : 1) * (Math.abs(shift) > 1.5 ? 0.97 : 1);
     const fv = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
     return { steer: clamp(d * 2.6, -1, 1), thr: fv < vt ? 1 : 0, brk: fv > vt + 1.5 ? 1 : 0, hand: false };
   }
@@ -107,16 +113,16 @@ export function createRace(scene, T, world, opts, ui) {
     let turn;
     if (c.drift) {
       const s = clamp(c.steer * c.driftDir, -1, 1);           // +1 — в сторону дрифта, −1 — против
-      turn = c.driftDir * (1.3 + 0.6 * s) * Math.min(1, c.driftT / 0.15 + 0.4);
+      turn = c.driftDir * (1.3 + 0.6 * s) * c.st.t * Math.min(1, c.driftT / 0.15 + 0.4);
     } else {
-      turn = c.steer * 2.25 * clamp(Math.abs(fv0) / 7, 0, 1) * (1 - 0.42 * Math.min(1, sp01));
+      turn = c.steer * 2.25 * c.st.t * clamp(Math.abs(fv0) / 7, 0, 1) * (1 - 0.42 * Math.min(1, sp01));
     }
     c.h += turn * Math.sign(fv0 || 1) * dt;
     const sh = Math.sin(c.h), ch = Math.cos(c.h);
     let fv = c.vx * sh + c.vz * ch, lv = c.vx * ch - c.vz * sh;
     // газ / тормоз (вдоль носа)
-    const vmax = MAXV * (sand ? 0.42 : off ? 0.7 : 1) * (c.drift ? 0.9 : 1);
-    if (inp.thr) { if (fv < vmax) fv += (ACC * (c.drift ? 0.45 : 1) * (1 - Math.max(0, fv) / (vmax * 1.08)) + 2) * dt; }
+    const vmax = MAXV * c.st.v * (sand ? 0.42 : off ? 0.7 : 1) * (c.drift ? 0.9 : 1);
+    if (inp.thr) { if (fv < vmax) fv += (ACC * c.st.a * (c.drift ? 0.45 : 1) * (1 - Math.max(0, fv) / (vmax * 1.08)) + 2) * dt; }
     if (inp.brk) { if (fv > 0.5) fv -= BRK * dt; else fv = Math.max(-REV, fv - 10 * dt); }
     if (inp.hand && !c.drift && Math.abs(fv) > 0.5) fv -= Math.sign(fv) * Math.min(Math.abs(fv), 16 * dt);  // ручник без руля — тормоз
     if (!inp.thr && !inp.brk) fv -= Math.sign(fv) * Math.min(Math.abs(fv), (4 + Math.abs(fv) * 0.03) * dt);

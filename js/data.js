@@ -1,12 +1,20 @@
 // Данные игры: карты (модели), краски, трассы, сложность.
 
+// v — максималка, a — разгон, t — поворот (множители к базовой физике). В быстрой гонке все равны.
 export const MODELS = [
-  { id: 'oobi', name: 'Ооби' },
-  { id: 'oodi', name: 'Ооди' },
-  { id: 'ooli', name: 'Ооли' },
-  { id: 'oopi', name: 'Оопи' },
-  { id: 'oozi', name: 'Оози' }
+  { id: 'oobi', name: 'Ооби', price: 0, v: 1.0, a: 1.0, t: 1.0, desc: 'Простой и надёжный' },
+  { id: 'oodi', name: 'Ооди', price: 1800, v: 1.0, a: 1.12, t: 1.0, desc: 'Резкий на старте' },
+  { id: 'ooli', name: 'Ооли', price: 3200, v: 1.01, a: 1.04, t: 1.1, desc: 'Цепкий в поворотах' },
+  { id: 'oopi', name: 'Оопи', price: 5200, v: 1.045, a: 1.0, t: 1.02, desc: 'Ракета на прямых' },
+  { id: 'oozi', name: 'Оози', price: 9000, v: 1.05, a: 1.12, t: 1.08, desc: 'Лучший во всём' }
 ];
+// прокачка: 5 уровней в каждой ветке
+export const UPGRADES = [
+  { id: 'eng', name: 'Двигатель', ic: '⚙️', desc: 'максималка', per: 0.012, key: 'v' },
+  { id: 'acc', name: 'Турбина', ic: '🌀', desc: 'разгон', per: 0.05, key: 'a' },
+  { id: 'grip', name: 'Шины', ic: '🛞', desc: 'повороты', per: 0.025, key: 't' }
+];
+export const UP_PRICES = [300, 600, 1000, 1600, 2500];
 
 // краски корпуса — из них же собираются соперники
 export const COLORS = [
@@ -45,6 +53,37 @@ export const TRACKS = [
     pts: [[0,0],[0,-150],[30,-200],[90,-210],[120,-160],[90,-110],[100,-60],[150,-45],[195,-80],[245,-65],[255,15],[200,60],[140,40],[90,70],[80,140],[20,170],[-40,140],[-30,70]]
   }
 ];
+
+// обратные трассы: тот же мир, едем навстречу. Старт — посередине стартовой прямой.
+for (const t of [...TRACKS]) {
+  const p = t.pts, m = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+  TRACKS.push({ id: t.id + '_r', base: t.id, rev: true, name: t.name + ' ⟲', theme: t.theme, desc: 'Обратное направление', pts: [m, p[0], ...p.slice(2).reverse(), p[1]] });
+}
+
+// карьера: кубки (серии гонок), очки за места, деньги
+export const LEAGUES = [
+  { id: 1, name: 'Кубок Новичка', loc: 'Кубке Новичка', ic: '🥉', laps: 2, rivals: 5, skill: [0.70, 0.77], err: 0.05, mult: 1, tracks: ['forest', 'canyon', 'snow'] },
+  { id: 2, name: 'Кубок Профи', loc: 'Кубке Профи', ic: '🥈', laps: 3, rivals: 7, skill: [0.83, 0.895], err: 0.03, mult: 1.6, tracks: ['canyon', 'forest_r', 'snow', 'canyon_r'] },
+  { id: 3, name: 'Кубок Чемпионов', loc: 'Кубке Чемпионов', ic: '🥇', laps: 3, rivals: 7, skill: [0.93, 1.0], err: 0.012, mult: 2.5, tracks: ['snow_r', 'forest', 'canyon_r', 'snow', 'forest_r'] }
+];
+export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
+export const PRIZE = [600, 450, 350, 260, 190, 140, 100, 70];   // × mult лиги
+export const CUP_PRIZE = [1500, 900, 500];                      // × mult лиги
+
+const CDEF = { money: 0, kart: 'oobi', owned: { oobi: true }, up: {}, unlocked: 1, best: {}, cup: null, races: 0, wins: 0 };
+export const Career = {
+  d: (() => { try { return { ...CDEF, ...JSON.parse(localStorage.getItem('kart_career') || '{}') }; } catch (e) { return { ...CDEF }; } })(),
+  save() { localStorage.setItem('kart_career', JSON.stringify(this.d)); },
+  lvl(kart, up) { return ((this.d.up[kart] || {})[up]) || 0; },
+  stats(kart = this.d.kart) {
+    const m = MODELS.find(x => x.id === kart) || MODELS[0], s = { v: m.v, a: m.a, t: m.t };
+    for (const u of UPGRADES) s[u.key] *= 1 + u.per * this.lvl(kart, u.id);
+    return s;
+  },
+  reset() { this.d = JSON.parse(JSON.stringify(CDEF)); this.save(); }
+};
+// обратные трассы открываются вместе с Кубком Профи
+export const trackOpen = t => !t.rev || Career.d.unlocked >= 2;
 
 export const DIFFS = [
   { id: 'easy', name: 'Легко', skill: [0.70, 0.75], err: 0.06 },
