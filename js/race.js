@@ -40,7 +40,7 @@ export function createRace(scene, T, world, opts, ui) {
   const roster = opts.roster || makeRoster(NC - 1, diff, myCol);
   for (let k = 1; k < NC; k++) {
     const r = roster[k - 1], mesh = makeKart(r.model, r.color, r.helmet); scene.add(mesh);
-    cars.push({ k, mesh, name: r.name, color: r.color, ai: true, skill: r.skill + rnd(-0.005, 0.005), st: ST1 });
+    cars.push({ k, mesh, name: r.name, color: r.color, ai: true, skill: r.skill + rnd(-0.005, 0.005), st: r.st || opts.botStats || ST1 });
   }
   const me = cars[0];
   const meRing = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.45, 40), new THREE.MeshBasicMaterial({ color: '#ffcf33', transparent: true, opacity: 0.85, depthWrite: false }));

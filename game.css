@@ -188,3 +188,23 @@ body.touch #board{display:none}
 .pips i.on{background:#ffcf33}
 .up .btn{width:auto;margin:0;padding:9px 12px;font-size:14px;flex:none;min-width:96px}
 .up .btn[disabled]{opacity:.5}
+
+/* бесконечная дорога */
+#ehud{display:none;left:10px;top:max(10px,env(safe-area-inset-top));gap:8px;align-items:stretch}
+body.endless #ehud{display:flex}
+body.endless #tl,body.endless #board,body.endless #mm,body.endless #tD{display:none}
+#etime{font-size:34px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums;min-width:48px}
+.pill.et.low{background:rgba(214,48,40,.85);animation:pulse .5s infinite alternate}
+@keyframes pulse{to{transform:scale(1.07)}}
+#ehearts{font-size:17px;letter-spacing:1px;color:#ff4d5e;line-height:1.1}
+#ehearts i{font-style:normal}
+#ehearts i.off{color:rgba(255,255,255,.22)}
+#ecombo{right:16px;top:calc(max(10px,env(safe-area-inset-top)) + 56px);font-size:40px;font-weight:900;font-style:italic;color:#ffcf33;text-shadow:0 3px 0 rgba(0,0,0,.35);opacity:0;transition:opacity .2s}
+#ecombo.on{opacity:1}
+.rules{display:flex;flex-direction:column;gap:6px;margin:4px 0 10px}
+.rules div{display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:10px;padding:7px 10px;font-size:14px;line-height:1.25}
+.rules span{font-size:18px;width:22px;text-align:center;flex:none}
+.rules p{margin:0}.rules b{color:#ffcf33}
+.soon.new{background:#27b36a;color:#fff}
+@media (max-height:500px){#etime{font-size:26px}.rules div{padding:5px 9px;font-size:13px}.rules{gap:4px}}
+@media (max-width:600px){#ehud .pill{padding:5px 9px}#etime{font-size:28px;min-width:38px}}

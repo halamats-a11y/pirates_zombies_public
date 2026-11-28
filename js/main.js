@@ -1,12 +1,13 @@
 // Карт-гонки: рендер, меню, камера, ввод, HUD.
 import * as THREE from 'three';
-import { MODELS, COLORS, HELMETS, TRACKS, DIFFS, LAPS_OPT, RIVALS_OPT, Save, Records, Career, LEAGUES, POINTS, PRIZE, CUP_PRIZE, UPGRADES, UP_PRICES, trackOpen } from './data.js';
+import { MODELS, COLORS, HELMETS, TRACKS, DIFFS, LAPS_OPT, RIVALS_OPT, Save, Records, Career, LEAGUES, POINTS, PRIZE, CUP_PRIZE, UPGRADES, UP_PRICES, trackOpen, EndlessRec } from './data.js';
 import { buildTrack, trackSvgPath, angDiff } from './track.js';
 import { buildWorld, THEMES, canvasTex, PROP_LIST } from './world.js';
 import { loadProps } from './props.js';
 import { loadKarts, kartThumb } from './kart.js';
 import { createRace, makeRoster, fmt, MAXV } from './race.js';
 import { Sound } from './sound.js';
+import { createEndless, loadTraffic, trafficReady } from './endless.js';
 
 const $ = id => document.getElementById(id);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -59,7 +60,7 @@ function clearFx() { skids.count = 0; skidI = 0; for (const p of SMOKE) { p.life
 // ================== трасса и гонка ==================
 let track = null, T = null, world = null, theme = null, race = null;
 let mode = 'menu';   // 'menu' — экраны поверх 3D, 'race' — заезд
-let ctx = 'quick';   // 'quick' — быстрая гонка, 'career' — гонка кубка
+let ctx = 'quick';   // 'quick' — быстрая гонка, 'career' — гонка кубка, 'endless' — бесконечная дорога
 let paused = false, shake = 0;
 
 function setTrack(id) {
@@ -68,6 +69,7 @@ function setTrack(id) {
   if (race) { race.dispose(); race = null; }
   if (world) { scene.remove(world.group); world.dispose(); }
   track = tr; T = buildTrack(tr.pts);
+  document.body.classList.remove('endless');
   world = buildWorld(T, tr.theme, GFX); scene.add(world.group);
   theme = THEMES[tr.theme];
   scene.background = new THREE.Color(theme.skyHor);
@@ -82,7 +84,7 @@ function raceOpts() {
   const look = { color: Save.get('color'), helmet: Save.get('helmet') };
   if (ctx === 'career') {
     const cup = Career.d.cup, L = LEAGUES.find(l => l.id === (cup ? cup.league : Career.d.unlocked)) || LEAGUES[0];
-    return { ...look, laps: L.laps, rivals: L.rivals, diff: { skill: L.skill, err: L.err }, model: Career.d.kart, stats: Career.stats(), roster: cup && cup.roster };
+    return { ...look, laps: L.laps, rivals: L.rivals, diff: { skill: L.skill, err: L.err }, model: Career.d.kart, stats: Career.stats(), botStats: L.bot, roster: cup && cup.roster };
   }
   return { ...look, laps: Save.get('laps'), rivals: Save.get('rivals'), diff: Save.get('diff'), model: Save.get('model') };
 }
@@ -92,9 +94,14 @@ const raceUI = {
   hint: k => { if (msgT > 0.3) return; flash(k === 'stuck' ? (IS_TOUCH ? 'Застрял? Жми ТОРМ — задний ход' : 'Застрял? S — задний ход') : 'Не туда! Разворачивайся'); },
   finished: r => showResults(r)
 };
+const endUI = { ...raceUI, finished: r => showResults(r) };
 // пересобрать стартовую решётку (в меню — как фон)
 function newRace() {
   if (race) race.dispose();
+  if (ctx === 'endless') {
+    race = createEndless(scene, { scene, hemi, sun }, { model: Career.d.kart, stats: Career.stats(), colorHex: myHex(), helmetHex: HELMETS[Save.get('helmet')] || '#ffffff', gfx: GFX }, endUI);
+    world = race.world; race.sync(0, 0); return;
+  }
   race = createRace(scene, T, world, raceOpts(), raceUI);
   race.sync(0, 0);
 }
@@ -153,6 +160,7 @@ function drawMinimap() {
   for (const c of [...race.cars].reverse()) { mg.beginPath(); mg.arc(MX(c.x), MZ(c.z), c === race.me ? 9 : 6, 0, 7); mg.fillStyle = c.color; mg.fill(); mg.lineWidth = c === race.me ? 3.5 : 2.5; mg.strokeStyle = c === race.me ? '#ffcf33' : '#fff'; mg.stroke(); }
 }
 function hud() {
+  if (race.isEndless) return endlessHud();
   const me = race.me, order = race.standings(), place = order.indexOf(me) + 1;
   $('pos').innerHTML = place + '<small>/' + race.NC + '</small>';
   $('lap').textContent = clamp(me.lap, 1, race.LAPS) + '/' + race.LAPS;
@@ -160,6 +168,16 @@ function hud() {
   $('kmh').textContent = Math.round(Math.abs(me.fv || 0) * 3.6);
   $('board').innerHTML = order.map((c, i) => `<div class="${c === me ? 'me' : ''}"><i>${i + 1}</i><span class="dot" style="background:${c.color}"></span>${c.name}</div>`).join('');
   drawMinimap();
+}
+
+function endlessHud() {
+  const h = race.hud();
+  const et = $('etime'); et.textContent = Math.ceil(h.time); et.parentNode.classList.toggle('low', h.time < 10 && race.state === 'race');
+  $('escore').textContent = money(h.score); $('ecp').textContent = h.next + ' м';
+  $('ehearts').innerHTML = [0, 1, 2].map(i => `<i class="${i < h.hearts ? '' : 'off'}">❤</i>`).join('');
+  $('ecoins').textContent = h.coins; $('edist').textContent = (h.dist / 1000).toFixed(2) + ' км';
+  $('ecombo').textContent = h.combo > 1 ? '×' + h.combo : ''; $('ecombo').classList.toggle('on', h.combo > 1);
+  $('kmh').textContent = h.kmh;
 }
 
 // ================== камера ==================
@@ -236,14 +254,70 @@ function mainMenu() {
     <button class="btn big" id="b_quick"><span class="ic">🏁</span>Быстрая гонка</button>
     <button class="btn alt" id="b_kart"><span class="ic">🎨</span>Мой карт</button>
     <button class="btn alt" id="b_career"><span class="ic">🏆</span>Карьера${Career.d.money ? `<span class="soon">💰 ${money(Career.d.money)}</span>` : ''}</button>
-    <button class="btn alt off" id="b_endless"><span class="ic">🛣️</span>Бесконечная дорога<span class="soon">скоро</span></button>
+    <button class="btn alt" id="b_endless"><span class="ic">🛣️</span>Бесконечная дорога${EndlessRec.get().score ? `<span class="soon">🏆 ${money(EndlessRec.get().score)}</span>` : '<span class="soon new">новое</span>'}</button>
     <button class="btn alt" id="b_set"><span class="ic">⚙️</span>Настройки</button>
     <div class="tiny">Модели: Kenney.nl (CC0)</div>`);
   $('b_quick').onclick = () => { toQuick(); quickMenu(); };
   $('b_kart').onclick = () => { toQuick(); garage(mainMenu); };
   $('b_career').onclick = () => careerMenu();
   $('b_set').onclick = () => settings(mainMenu);
-  $('b_endless').onclick = () => toast('Этот режим появится в следующих обновлениях');
+  $('b_endless').onclick = () => toEndless();
+}
+// ================== бесконечная дорога ==================
+let endlessLoading = false;
+async function toEndless() {
+  if (endlessLoading) return;
+  if (!trafficReady()) {
+    endlessLoading = true; toast('Загружаем трафик…');
+    try { await loadTraffic(); } catch (e) { console.error(e); toast('Не загрузились машины. Попробуй ещё раз'); endlessLoading = false; return; }
+    endlessLoading = false;
+  }
+  if (ctx !== 'endless') {
+    if (race) { race.dispose(); race = null; }
+    if (world) { scene.remove(world.group); world.dispose(); world = null; }
+    track = null; T = null; ctx = 'endless'; theme = THEMES.forest;
+    document.body.classList.add('endless');
+    scene.background = new THREE.Color(theme.skyHor); scene.fog = new THREE.Fog(theme.fog, 170, 700);
+    camera.far = 900; camera.updateProjectionMatrix(); renderer.toneMappingExposure = 1;
+    hemi.intensity = 1.25; sun.color.set(theme.sun[0]); clearFx();
+    newRace(); cam.orbit = 0.6; snapCamera();
+  }
+  endlessMenu();
+}
+function endlessMenu() {
+  Sound.music('menu');
+  const r = EndlessRec.get(), m = MODELS.find(x => x.id === Career.d.kart);
+  screen('endless', `
+    <div class="ctop"><h1>Бесконечная дорога</h1><div class="money">💰 ${money(Career.d.money)}</div></div>
+    <h2>Шоссе, трафик и таймер. Как далеко уедешь?</h2>
+    <div class="rules">
+      <div><span>⏱️</span><p>Время тикает — успей до <b>чекпоинта</b>, он добавит секунд</p></div>
+      <div><span>🚗</span><p>Обгоняй <b>впритирку</b> — очки и комбо</p></div>
+      <div><span>❤️</span><p>Три аварии — и заезд окончен</p></div>
+      <div><span>🪙</span><p>Монеты идут в деньги <b>карьеры</b></p></div>
+    </div>
+    <div class="mykart"><img src="${kartThumb(Career.d.kart, myHex(), HELMETS[Save.get('helmet')])}" alt=""><div><b>${m.name}</b> <small style="opacity:.6">из карьеры</small>${statBars(Career.stats())}</div></div>
+    ${r.runs ? `<div class="stat"><div><span class="lb">Рекорд</span><b>${money(r.score)}</b></div><div><span class="lb">Дальше всех</span><b>${(r.dist / 1000).toFixed(2)} км</b></div><div><span class="lb">Заездов</span><b>${r.runs}</b></div></div>` : ''}
+    <div class="grow"></div>
+    <button class="btn big" id="b_go">🛣️ Поехали!</button>
+    <button class="btn alt" id="b_back">Назад</button>`, () => { toQuick(); mainMenu(); });
+  $('b_go').onclick = startRace;
+  $('b_back').onclick = () => { toQuick(); mainMenu(); };
+}
+function endlessResults(r) {
+  const earn = Math.round(r.coins * 10 + r.dist / 8), rec = EndlessRec.submit(r), best = EndlessRec.get();
+  Career.d.money += earn; Career.save();
+  const why = r.reason === 'time' ? 'Время вышло' : 'Три аварии';
+  screen('eres', `<div class="place">${(r.dist / 1000).toFixed(2)}<small> км</small></div>
+    <h1>${rec.newScore ? 'Новый рекорд! 🏆' : why}</h1><h2>${rec.newScore ? why + ' · ' : ''}чекпоинтов: ${r.cp}</h2>
+    <div class="stat"><div><span class="lb">Очки</span><b>${money(r.score)}</b>${rec.newScore ? '<span class="new">рекорд!</span>' : ''}</div><div><span class="lb">Монеты</span><b>🪙 ${r.coins}</b></div><div><span class="lb">Рекорд</span><b>${money(best.score)}</b></div></div>
+    <div class="prize big">В карьеру: 💰 +${money(earn)}</div>
+    <button class="btn" id="b_again">Ещё раз</button>
+    <div class="row2"><button class="btn alt" id="b_shop">🔧 Гараж</button><button class="btn alt" id="b_menu">В меню</button></div>`, null, true);
+  if (rec.newScore) Sound.fanfare(true);
+  $('b_again').onclick = () => { newRace(); startRace(); };
+  $('b_shop').onclick = () => { leaveRace(); shop(endlessMenu); };
+  $('b_menu').onclick = toMenu;
 }
 function toast(t) {
   const d = document.createElement('div'); d.textContent = t;
@@ -328,7 +402,7 @@ const plural = (n, a, b, c) => { const m = n % 100, k = n % 10; return m > 10 &&
 const trackById = id => TRACKS.find(t => t.id === id);
 const myHex = () => (COLORS.find(c => c.id === Save.get('color')) || COLORS[0]).hex;
 // полоски характеристик (шкала — от стокового Ооби до максимума)
-const BAR = { v: [0.97, 1.12], a: [0.95, 1.42], t: [0.95, 1.24] };
+const BAR = { v: [0.99, 1.075], a: [0.97, 1.27], t: [0.97, 1.17] };
 function statBars(st, cmp) {
   return `<div class="bars">${[['v', 'Скорость'], ['a', 'Разгон'], ['t', 'Повороты']].map(([k, n]) => {
     const f = x => clamp((x - BAR[k][0]) / (BAR[k][1] - BAR[k][0]), 0.04, 1) * 100;
@@ -347,7 +421,7 @@ function careerMenu() {
   const d = Career.d, m = MODELS.find(x => x.id === d.kart);
   const lg = LEAGUES.map(L => {
     const open = d.unlocked >= L.id, cup = d.cup && d.cup.league === L.id ? d.cup : null, best = d.best[L.id];
-    const info = `${L.tracks.length} ${plural(L.tracks.length, 'гонка', 'гонки', 'гонок')} · ${L.laps} ${plural(L.laps, 'круг', 'круга', 'кругов')} · ${L.rivals} соперников`;
+    const info = `${L.tracks.length} ${plural(L.tracks.length, 'гонка', 'гонки', 'гонок')} · ${L.laps} ${plural(L.laps, 'круг', 'круга', 'кругов')} · ${L.rivals} ${L.bot ? 'прокачанных ' : ''}соперников`;
     const st = !open ? `🔒 Займи место в тройке в ${LEAGUES[L.id - 2].loc}` : cup ? `▶ Идёт: гонка ${cup.idx + 1} из ${L.tracks.length}` : best ? `Лучший итог: ${best} место${best === 1 ? ' 🏆' : ''}` : `Приз за победу: 💰 ${money(CUP_PRIZE[0] * L.mult)}`;
     return `<button class="lg ${open ? '' : 'lock'} ${cup ? 'on' : ''}" data-l="${L.id}"><span class="li">${L.ic}</span><span><b>${L.name}</b><small>${info}</small><small class="st">${st}</small></span></button>`;
   }).join('');
@@ -507,7 +581,7 @@ function togglePause() {
   paused = !paused;
   if (paused) {
     Sound.silence();
-    screen('pause', `<h1>Пауза</h1><h2>${track.name} · круг ${clamp(race.me.lap, 1, race.LAPS)} из ${race.LAPS}</h2>
+    screen('pause', `<h1>Пауза</h1><h2>${race.isEndless ? 'Бесконечная дорога · ' + (race.hud().dist / 1000).toFixed(2) + ' км' : track.name + ' · круг ' + clamp(race.me.lap, 1, race.LAPS) + ' из ' + race.LAPS}</h2>
       <button class="btn" id="b_res">Продолжить</button><button class="btn alt" id="b_rst">Заново</button><button class="btn alt" id="b_set">Настройки</button><button class="btn alt" id="b_menu">Выйти в меню</button>`, togglePause, true);
     $('b_res').onclick = togglePause; $('b_rst').onclick = () => { paused = false; newRace(); startRace(); };
     $('b_set').onclick = () => settings(() => { paused = false; togglePause(); });
@@ -519,12 +593,13 @@ function toMenu() {
   document.body.classList.remove('racing'); Sound.silence();
   $('big').classList.remove('on'); $('msg').classList.remove('on');
   clearFx(); newRace(); cam.orbit = 0;
-  if (ctx === 'career') careerMenu(); else mainMenu();
+  if (ctx === 'career') careerMenu(); else if (ctx === 'endless') endlessMenu(); else mainMenu();
 }
 function showResults(r) {
   if (mode !== 'race') return;
   resultsShown = true;
   if (ctx === 'career') return careerResults(r);
+  if (ctx === 'endless') return endlessResults(r);
   const rec = Records.submit(track.id, r.laps, r.time, r.bestLap);
   const best = Records.best(track.id, r.laps), bestLap = Records.lap(track.id);
   const winner = r.rows[0];
@@ -579,6 +654,7 @@ function frame(now) {
     }
     if (bigT > 0) { bigT -= dt; if (bigT <= 0) $('big').classList.remove('on'); }
     if (msgT > 0) { msgT -= dt; if (msgT <= 0) $('msg').classList.remove('on'); }
+    if (mode === 'menu' && race.idle) race.idle(dt);
     race.sync(dt, now);
     updateCamera(dt);
     world.update(dt, camera.position);
@@ -612,5 +688,5 @@ addEventListener('keydown', () => Sound.init(), { once: true });
   if (reopen === 'settings') settings(mainMenu); else mainMenu();
   requestAnimationFrame(frame);
   $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 450);
-  window.GAME = { renderer, snapCamera, careerMenu, get ctx() { return ctx; }, Career, get race() { return race; }, get mode() { return mode; }, keys, touchSt, startRace, toMenu, setTrack, newRace, get screen() { return screenName; } };
+  window.GAME = { renderer, snapCamera, careerMenu, get ctx() { return ctx; }, Career, get race() { return race; }, get mode() { return mode; }, keys, touchSt, startRace, toMenu, setTrack, newRace, toEndless, get screen() { return screenName; } };
 })();

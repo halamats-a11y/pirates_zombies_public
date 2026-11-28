@@ -3,16 +3,16 @@
 // v — максималка, a — разгон, t — поворот (множители к базовой физике). В быстрой гонке все равны.
 export const MODELS = [
   { id: 'oobi', name: 'Ооби', price: 0, v: 1.0, a: 1.0, t: 1.0, desc: 'Простой и надёжный' },
-  { id: 'oodi', name: 'Ооди', price: 1800, v: 1.0, a: 1.12, t: 1.0, desc: 'Резкий на старте' },
-  { id: 'ooli', name: 'Ооли', price: 3200, v: 1.01, a: 1.04, t: 1.1, desc: 'Цепкий в поворотах' },
-  { id: 'oopi', name: 'Оопи', price: 5200, v: 1.045, a: 1.0, t: 1.02, desc: 'Ракета на прямых' },
-  { id: 'oozi', name: 'Оози', price: 9000, v: 1.05, a: 1.12, t: 1.08, desc: 'Лучший во всём' }
+  { id: 'oodi', name: 'Ооди', price: 1800, v: 1.006, a: 1.12, t: 1.02, desc: 'Резкий на старте' },
+  { id: 'ooli', name: 'Ооли', price: 3200, v: 1.014, a: 1.05, t: 1.1, desc: 'Цепкий в поворотах' },
+  { id: 'oopi', name: 'Оопи', price: 5200, v: 1.028, a: 1.03, t: 1.03, desc: 'Ракета на прямых' },
+  { id: 'oozi', name: 'Оози', price: 9000, v: 1.042, a: 1.12, t: 1.08, desc: 'Лучший во всём' }
 ];
 // прокачка: 5 уровней в каждой ветке
 export const UPGRADES = [
-  { id: 'eng', name: 'Двигатель', ic: '⚙️', desc: 'максималка', per: 0.012, key: 'v' },
-  { id: 'acc', name: 'Турбина', ic: '🌀', desc: 'разгон', per: 0.05, key: 'a' },
-  { id: 'grip', name: 'Шины', ic: '🛞', desc: 'повороты', per: 0.025, key: 't' }
+  { id: 'eng', name: 'Двигатель', ic: '⚙️', desc: 'максималка', per: 0.006, key: 'v' },
+  { id: 'acc', name: 'Турбина', ic: '🌀', desc: 'разгон', per: 0.025, key: 'a' },
+  { id: 'grip', name: 'Шины', ic: '🛞', desc: 'повороты', per: 0.012, key: 't' }
 ];
 export const UP_PRICES = [300, 600, 1000, 1600, 2500];
 
@@ -60,11 +60,12 @@ for (const t of [...TRACKS]) {
   TRACKS.push({ id: t.id + '_r', base: t.id, rev: true, name: t.name + ' ⟲', theme: t.theme, desc: 'Обратное направление', pts: [m, p[0], ...p.slice(2).reverse(), p[1]] });
 }
 
-// карьера: кубки (серии гонок), очки за места, деньги
+// карьера: кубки (серии гонок), очки за места, деньги.
+// bot — карты соперников в кубке (прокачка ботов фиксирована для кубка, под игрока не подстраивается)
 export const LEAGUES = [
-  { id: 1, name: 'Кубок Новичка', loc: 'Кубке Новичка', ic: '🥉', laps: 2, rivals: 5, skill: [0.70, 0.77], err: 0.05, mult: 1, tracks: ['forest', 'canyon', 'snow'] },
-  { id: 2, name: 'Кубок Профи', loc: 'Кубке Профи', ic: '🥈', laps: 3, rivals: 7, skill: [0.83, 0.895], err: 0.03, mult: 1.6, tracks: ['canyon', 'forest_r', 'snow', 'canyon_r'] },
-  { id: 3, name: 'Кубок Чемпионов', loc: 'Кубке Чемпионов', ic: '🥇', laps: 3, rivals: 7, skill: [0.93, 1.0], err: 0.012, mult: 2.5, tracks: ['snow_r', 'forest', 'canyon_r', 'snow', 'forest_r'] }
+  { id: 1, name: 'Кубок Новичка', loc: 'Кубке Новичка', ic: '🥉', laps: 2, rivals: 5, skill: [0.84, 0.90], err: 0.03, mult: 1, tracks: ['forest', 'canyon', 'snow'] },
+  { id: 2, name: 'Кубок Профи', loc: 'Кубке Профи', ic: '🥈', laps: 3, rivals: 7, skill: [0.86, 0.92], err: 0.022, bot: { v: 1.01, a: 1.04, t: 1.02 }, mult: 1.6, tracks: ['canyon', 'forest_r', 'snow', 'canyon_r'] },
+  { id: 3, name: 'Кубок Чемпионов', loc: 'Кубке Чемпионов', ic: '🥇', laps: 3, rivals: 7, skill: [0.89, 0.96], err: 0.014, bot: { v: 1.03, a: 1.1, t: 1.06 }, mult: 2.5, tracks: ['snow_r', 'forest', 'canyon_r', 'snow', 'forest_r'] }
 ];
 export const POINTS = [10, 8, 6, 5, 4, 3, 2, 1];
 export const PRIZE = [600, 450, 350, 260, 190, 140, 100, 70];   // × mult лиги
@@ -110,5 +111,15 @@ export const Records = {
     if (time != null && (!this.best(t, l) || time < this.best(t, l))) { localStorage.setItem(this.key(t, l), time.toFixed(2)); r.newBest = true; }
     if (lap != null && (!this.lap(t) || lap < this.lap(t))) { localStorage.setItem('kart_lap_' + t, lap.toFixed(2)); r.newLap = true; }
     return r;
+  }
+};
+
+// Бесконечная дорога: лучшие результаты
+export const EndlessRec = {
+  get() { try { return JSON.parse(localStorage.getItem('kart_endless')) || { score: 0, dist: 0, runs: 0, coins: 0 }; } catch (_) { return { score: 0, dist: 0, runs: 0, coins: 0 }; } },
+  submit(r) {
+    const d = this.get(), out = { newScore: r.score > d.score, newDist: r.dist > d.dist };
+    d.score = Math.max(d.score, r.score); d.dist = Math.max(d.dist, r.dist); d.runs++; d.coins += r.coins;
+    localStorage.setItem('kart_endless', JSON.stringify(d)); return out;
   }
 };
