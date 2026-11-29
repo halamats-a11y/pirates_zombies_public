@@ -26,14 +26,20 @@ const fx = z => 38 * Math.sin(z / 310) + 16 * Math.sin(z / 97 + 1.3) + 6 * Math.
 const fd = z => 38 / 310 * Math.cos(z / 310) + 16 / 97 * Math.cos(z / 97 + 1.3) + 6 / 47 * Math.cos(z / 47 + 0.4) * smooth(200, 600, z);
 const biomeAt = z => BIOMES[((Math.floor(Math.max(0, z) / ZONE) % 3) + 3) % 3];
 
-const SRC = {}; let BOX = {};
+const SRC = {}; let BOX = {}; const ITEM = {};
 export async function loadTraffic(onProgress) {
-  const L = new GLTFLoader(), list = [...TRAFFIC.map(n => 'car-kit/' + n), ...DEBRIS.map(n => 'car-kit/' + n), 'toy-car-kit/item-coin-gold'];
+  const L = new GLTFLoader(), list = [...TRAFFIC.map(n => 'car-kit/' + n), ...DEBRIS.map(n => 'car-kit/' + n), 'toy-car-kit/item-coin-gold', 'toy-car-kit/item-box', 'toy-car-kit/item-cone'];
   let done = 0;
   await Promise.all(list.filter(n => !SRC[n]).map(n => L.loadAsync('models/' + n + '.glb').then(g => {
     g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     SRC[n] = g.scene; onProgress && onProgress(++done / list.length);
   })));
+  // предметы: реальные габариты (внутри GLB свой масштаб) → множитель под нужный размер и сдвиг до земли
+  for (const [n, h] of [['item-coin-gold', 1.3], ['item-box', 1.6], ['item-cone', 1.1]]) {
+    const o = SRC['toy-car-kit/' + n]; o.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(o), sz = b.getSize(new THREE.Vector3()), k = h / Math.max(sz.x, sz.y, sz.z);
+    ITEM[n] = { k, y0: -b.min.y * k, cy: (b.min.y + b.max.y) / 2 * k };
+  }
   for (const n of TRAFFIC) {   // габариты машин после масштаба
     const o = SRC['car-kit/' + n].clone(); o.scale.setScalar(KART_SCALE); o.updateMatrixWorld(true);
     const b = new THREE.Box3().setFromObject(o); BOX[n] = { hw: (b.max.x - b.min.x) / 2, hl: (b.max.z - b.min.z) / 2 };
@@ -150,6 +156,7 @@ export function createEndless(scene, env, opts, ui) {
   const traffic = [];
   function spawnCar(zMin, zMax, lane = (Math.random() * 4) | 0) {
     const z = rnd(zMin, zMax);
+    if (closedAt(lane, z, 40)) return false;
     if (traffic.some(c => c.lane === lane && Math.abs(c.z - z) < 20) || traffic.some(c => Math.abs(c.x - LANES[lane]) < LANE * 0.7 && Math.abs(c.z - z) < 20)) return false;
     const n = pick(TRAFFIC), m = SRC['car-kit/' + n].clone(true); m.scale.setScalar(KART_SCALE);
     const wheels = []; m.traverse(o => { if (o.name && o.name.startsWith('wheel')) wheels.push(o); });
@@ -167,10 +174,13 @@ export function createEndless(scene, env, opts, ui) {
       let lim = c.v0;
       for (const o of traffic) if (o !== c && o.z > c.z && o.z - c.z < 16 + c.hl + o.hl && Math.abs(o.x - c.x) < LANE * 0.8) lim = Math.min(lim, o.v - 1);
       c.v += clamp(lim - c.v, -12 * dt, 4 * dt);
+      // ремонт впереди — уходим из полосы
+      const wz = closedAt(c.tl, c.z + 70, 70);
+      if (wz) c.tl = wz.lane === 0 ? 1 : 2;
       // смена полосы
-      if (c.tl === c.lane && Math.random() < 0.035 * dt * (1 + dist / 4000)) {
+      else if (c.tl === c.lane && Math.random() < 0.035 * dt * (1 + dist / 4000)) {
         const tl = c.lane + (Math.random() < 0.5 ? -1 : 1);
-        if (tl >= 0 && tl < 4 && !traffic.some(o => o !== c && (o.lane === tl || o.tl === tl) && Math.abs(o.z - c.z) < 16)) c.tl = tl;
+        if (tl >= 0 && tl < 4 && !closedAt(tl, c.z + 60, 80) && !traffic.some(o => o !== c && (o.lane === tl || o.tl === tl) && Math.abs(o.z - c.z) < 16)) c.tl = tl;
       }
       const tx = LANES[c.tl], dx = tx - c.x;
       c.x += clamp(dx, -2 * dt, 2 * dt); if (Math.abs(dx) < 0.05) c.lane = c.tl;
@@ -196,12 +206,50 @@ export function createEndless(scene, env, opts, ui) {
 
   // ---------- монетки ----------
   const coins = [];
-  const coinSc = 1.3 / 2;   // модель ~2 ед.
   function spawnCoins(z) {
     const lane = (Math.random() * 4) | 0, n = 5 + ((Math.random() * 4) | 0);
-    for (let k = 0; k < n; k++) { const m = SRC['toy-car-kit/item-coin-gold'].clone(true); m.scale.setScalar(coinSc * 1.6); root.add(m); coins.push({ m, x: LANES[lane], z: z + k * 6 }); }
+    for (let k = 0; k < n; k++) { const m = SRC['toy-car-kit/item-coin-gold'].clone(true); m.scale.setScalar(ITEM['item-coin-gold'].k); root.add(m); coins.push({ m, x: LANES[lane], z: z + k * 6 }); }
   }
   let nextCoins = 180;
+
+  // ---------- дорожные работы: крайняя полоса закрыта конусами ----------
+  const works = [], cones = [];
+  let nextWorks = 700;
+  function closedAt(lane, z, pad = 0) { for (const w of works) if (w.lane === lane && z > w.z0 - pad && z < w.z1 + 10) return w; return null; }
+  function spawnWorks(z0) {
+    const lane = Math.random() < 0.5 ? 0 : 3, len = rnd(70, 130), z1 = z0 + len, side = lane === 0 ? 1 : -1;
+    const outer = LANES[lane] - side * LANE * 0.45, inner = LANES[lane] + side * LANE * 0.5;
+    works.push({ lane, z0, z1 });
+    const put = (x, z) => { const m = SRC['toy-car-kit/item-cone'].clone(true); m.scale.setScalar(ITEM['item-cone'].k); root.add(m); cones.push({ m, x, z, y: ITEM['item-cone'].y0, vy: 0, vx: 0, vz: 0, r: 0, hit: false, life: 2 }); };
+    for (let k = 0; k <= 5; k++) put(outer + (inner - outer) * k / 5, z0 - 26 + k * 26 / 5);
+    for (let z = z0 + 6; z <= z1; z += 7) put(inner, z);
+    for (let z = z0 + 12; z < z1 - 6; z += 22) put(LANES[lane], z);
+  }
+
+  // ---------- бонусы: коробки-сюрпризы ----------
+  const boxes = [];
+  let nextBox = 380, nitroT = 0, magT = 0, shieldOn = false, shieldT = 0;
+  const BONUS = [['nitro', 30], ['shield', 25], ['magnet', 25], ['clock', 20]];
+  const shieldMat = keep(new THREE.MeshBasicMaterial({ color: '#5fd0ff', transparent: true, opacity: 0.22, depthWrite: false }));
+  const shield = new THREE.Mesh(keep(new THREE.SphereGeometry(2.7, 24, 16)), shieldMat); shield.visible = false; root.add(shield);
+  function spawnBox(z) {
+    let lane = (Math.random() * 4) | 0; if (closedAt(lane, z, 30)) lane = lane === 0 ? 1 : 2;
+    const m = SRC['toy-car-kit/item-box'].clone(true); m.scale.setScalar(ITEM['item-box'].k); root.add(m); boxes.push({ m, x: LANES[lane], z });
+  }
+  function giveBonus(force) {
+    let r = Math.random() * 100, id = 'clock'; for (const [b, w] of BONUS) { if ((r -= w) < 0) { id = b; break; } }
+    if (force) id = force;
+    if (id === 'shield' && shieldOn) id = 'nitro';
+    if (id === 'nitro') { nitroT = 3.5; ui.flash('🚀 Нитро! Тарань машины'); Sound.boost(); }
+    else if (id === 'shield') { shieldOn = true; shieldT = 25; ui.flash('🛡️ Щит — одна авария не в счёт'); Sound.blip(520, 0.25, 'triangle', 0.25); }
+    else if (id === 'magnet') { magT = 9; ui.flash('🧲 Магнит для монет'); Sound.blip(980, 0.2, 'triangle', 0.22); }
+    else { time += 6; ui.flash('⏱️ +6 секунд'); Sound.blip(1200, 0.15, 'square', 0.2); }
+  }
+  function ram(c) {
+    c.hit = true; c.spin = (Math.random() < 0.5 ? -1 : 1) * rnd(4, 7); c.v = Math.max(c.v, me.fv * 0.85);
+    const pts = 150; bonus += pts; ui.flash('💥 Таран! +' + pts); ui.shake(0.5); Sound.thud();
+    crashFx(fx(me.z) + (me.x - fx(me.z) + c.x) / 2, (me.z + c.z) / 2);
+  }
 
   // ---------- обломки ----------
   const debris = [];
@@ -221,6 +269,7 @@ export function createEndless(scene, env, opts, ui) {
     Sound.blip(660 + combo * 60, 0.08, 'square', 0.18);
   }
   function crash(c) {
+    if (shieldOn) { shieldOn = false; inv = 1.2; c.hit = true; c.spin = (Math.random() < 0.5 ? -1 : 1) * rnd(2, 4); me.fv *= 0.8; ui.flash('🛡️ Щит спас!'); Sound.blip(300, 0.3, 'triangle', 0.3); ui.shake(0.6); return; }
     c.hit = true; hearts--; inv = 2; combo = 0; comboT = 0; me.fv *= 0.55; c.spin = (Math.random() < 0.5 ? -1 : 1) * rnd(2, 4);
     crashFx(fx(me.z) + (me.x - fx(me.z) + c.x) / 2, (me.z + c.z) / 2);
     Sound.thud(); Sound.blip(90, 0.35, 'sawtooth', 0.35); ui.shake(1);
@@ -253,7 +302,7 @@ export function createEndless(scene, env, opts, ui) {
   // автопилот для тестов: самая свободная полоса впереди
   let autoLane = 1;
   function auto() {
-    const ml = me.x - fx(me.z), free = LANES.map((lx, k) => { let d = 200; for (const c of traffic) { const dz = c.z - me.z; if (dz > -4 && Math.abs(c.x - lx) < LANE * 0.9) d = Math.min(d, dz - (me.fv - c.v) * 0.3); } return d - Math.abs(k - autoLane) * 6; });
+    const ml = me.x - fx(me.z), free = LANES.map((lx, k) => { let d = 200; for (const c of traffic) { const dz = c.z - me.z; if (dz > -4 && Math.abs(c.x - lx) < LANE * 0.9) d = Math.min(d, dz - (me.fv - c.v) * 0.3); } for (const w of works) if (w.lane === k && w.z1 > me.z - 2) d = Math.min(d, w.z0 - 28 - me.z); return d - Math.abs(k - autoLane) * 6; });
     autoLane = free.indexOf(Math.max(...free));
     const tx = LANES[autoLane], want = Math.atan(fd(me.z)) + clamp((tx - ml) * 0.09, -0.35, 0.35), dh = want - me.h;
     return { steer: clamp(dh * 6, -1, 1), thr: free[autoLane] > 25 ? 1 : 0, brk: free[autoLane] < 12 ? 1 : 0, hand: false };
@@ -275,7 +324,9 @@ export function createEndless(scene, env, opts, ui) {
     if (Math.abs(me.steer) < 0.15) me.h += (roadH - me.h) * Math.min(1, 1.2 * dt);
     me.h = roadH + clamp(me.h - roadH, -0.9, 0.9);
     const lat = me.x - fx(me.z), off = Math.abs(lat) > HALF + 0.6;
-    const vmax = MAXV * st.v * (off ? 0.75 : 1);
+    const vmax = MAXV * st.v * (off ? 0.75 : 1) * (nitroT > 0 ? 1.3 : 1);
+    if (nitroT > 0 && racing) me.fv = Math.min(vmax, me.fv + 26 * dt);
+    me.nitro = nitroT > 0;
     if (inp.thr && me.fv < vmax) me.fv += (ACC * st.a * (1 - Math.max(0, me.fv) / (vmax * 1.08)) + 2) * dt;
     if (inp.brk) me.fv = Math.max(0, me.fv - BRK * dt);
     if (inp.hand) me.fv = Math.max(0, me.fv - 16 * dt);
@@ -306,15 +357,38 @@ export function createEndless(scene, env, opts, ui) {
         if (ox > 0 && oz > 0) {
           if (ox < oz) { me.x += Math.sign(dx || 1) * ox; me.h += Math.sign(dx || 1) * 0.15; }
           else if (dz < 0) { me.z -= oz; me.fv = Math.min(me.fv, c.v * 0.55); } else { me.z += oz; c.v *= 0.7; }
-          if (inv <= 0 && state === 'race') crash(c); else if (!c.hit) c.hit = true;
+          if (nitroT > 0 && state === 'race' && !c.hit) ram(c);
+          else if (inv <= 0 && state === 'race' && !c.hit) crash(c); else if (!c.hit) c.hit = true;
         }
       }
       // монетки
       if (dist > nextCoins) { spawnCoins(me.z + 260); nextCoins += rnd(170, 300); }
+      nitroT = Math.max(0, nitroT - dt); magT = Math.max(0, magT - dt);
+      if (shieldOn && (shieldT -= dt) <= 0) shieldOn = false;
       for (let i = coins.length - 1; i >= 0; i--) {
         const c = coins[i];
+        if (magT > 0 && c.z - me.z < 45 && c.z - me.z > -2 && Math.abs(ml - c.x) < 16) { c.x += (ml - c.x) * Math.min(1, 6 * dt); if (c.z - me.z < 12) c.z += (me.z - c.z) * Math.min(1, 8 * dt); }
         if (Math.abs(ml - c.x) < 1.8 && Math.abs(me.z - c.z) < 2 && state === 'race') { nCoins++; Sound.blip(1320, 0.06, 'square', 0.15); root.remove(c.m); coins.splice(i, 1); continue; }
         if (c.z < me.z - BEHIND) { root.remove(c.m); coins.splice(i, 1); }
+      }
+      // коробки
+      if (dist > nextBox) { spawnBox(me.z + 280); nextBox += rnd(420, 650); }
+      for (let i = boxes.length - 1; i >= 0; i--) {
+        const b = boxes[i];
+        if (Math.abs(ml - b.x) < 2 && Math.abs(me.z - b.z) < 2.2 && state === 'race') { giveBonus(); root.remove(b.m); boxes.splice(i, 1); continue; }
+        if (b.z < me.z - BEHIND) { root.remove(b.m); boxes.splice(i, 1); }
+      }
+      // ремонт дороги
+      if (dist > nextWorks) { spawnWorks(me.z + 380); nextWorks += rnd(900, 1400); }
+      for (let i = works.length - 1; i >= 0; i--) if (works[i].z1 < me.z - BEHIND) works.splice(i, 1);
+      for (let i = cones.length - 1; i >= 0; i--) {
+        const c = cones[i];
+        if (!c.hit && Math.abs(ml - c.x) < 1.4 && Math.abs(me.z - c.z) < 1.7) {
+          c.hit = true; c.vy = rnd(6, 9); c.vz = me.fv * 0.7; c.vx = rnd(-4, 4); c.r = rnd(-10, 10);
+          if (nitroT <= 0) { me.fv *= 0.82; ui.shake(0.25); } Sound.blip(180, 0.08, 'square', 0.2); combo = 0; comboT = 0;
+        }
+        if (c.hit) { c.life -= dt; c.vy -= 22 * dt; c.x += c.vx * dt; c.y += c.vy * dt; c.z += c.vz * dt; if (c.y < ITEM['item-cone'].y0) { c.y = ITEM['item-cone'].y0; c.vy *= -0.3; c.vz *= 0.6; c.vx *= 0.6; } }
+        if ((c.hit && c.life <= 0) || c.z < me.z - BEHIND) { root.remove(c.m); cones.splice(i, 1); }
       }
       if (state === 'done') endT += dt;
     }
@@ -335,7 +409,10 @@ export function createEndless(scene, env, opts, ui) {
     if (u.flag) { const a = Math.min(1, me.fv / 20); u.flag.rotation.x = -0.25 * a + Math.sin(now / 70) * 0.06 * a; }
     m.visible = inv <= 0 || Math.floor(now / 90) % 2 === 0;
     syncTraffic();
-    for (const c of coins) { c.m.position.set(fx(c.z) + c.x, 1.2 + Math.sin(now / 300 + c.z) * 0.15, c.z); c.m.rotation.y = now / 300 + c.z; }
+    for (const b of boxes) { b.m.position.set(fx(b.z) + b.x, 1.5 - ITEM['item-box'].cy + Math.sin(now / 250 + b.z) * 0.2, b.z); b.m.rotation.set(0.3, now / 400 + b.z, 0.2); }
+    for (const c of cones) { c.m.position.set(fx(c.z) + c.x, c.y, c.z); if (c.hit) { c.m.rotation.x += c.r * dt; c.m.rotation.z += c.r * 0.6 * dt; } }
+    shield.visible = shieldOn; if (shieldOn) { shield.position.set(me.x, 1.1, me.z); shieldMat.opacity = 0.16 + 0.08 * Math.sin(now / 120) + (shieldT < 4 && Math.floor(now / 150) % 2 ? -0.1 : 0); }
+    for (const c of coins) { c.m.position.set(fx(c.z) + c.x, 1.2 - ITEM['item-coin-gold'].cy + Math.sin(now / 300 + c.z) * 0.15, c.z); c.m.rotation.y = now / 300 + c.z; }
     for (const d of debris) { d.m.position.set(d.x, d.y, d.z); d.m.rotation.x += d.r * dt; d.m.rotation.z += d.r * 0.7 * dt; }
   }
 
@@ -370,9 +447,9 @@ export function createEndless(scene, env, opts, ui) {
   }
   const world = { group: new THREE.Group(), update: world_update, dispose() {}, setLights() {}, theme: THEMES.forest, skyRadius: 820 };
   return {
-    isEndless: true, me, cars, NC: 1, LAPS: 1, world, start, update, sync, dispose, idle,
+    isEndless: true, debug: { root, bonus: giveBonus, works: z => spawnWorks(me.z + z), box: z => spawnBox(me.z + z) }, me, cars, NC: 1, LAPS: 1, world, start, update, sync, dispose, idle,
     standings: () => [me], results: () => null,
     get state() { return state; }, set state(v) { state = v; }, get raceT() { return 0; },
-    hud: () => ({ time, next: Math.max(0, Math.ceil(nextCP - dist)), dist: Math.floor(dist), score: score(), hearts, coins: nCoins, combo: comboT > 0 ? combo : 0, cp: cpN, biome: biomeAt(me.z), kmh: Math.round(me.fv * 3.6) })
+    hud: () => ({ time, next: Math.max(0, Math.ceil(nextCP - dist)), dist: Math.floor(dist), score: score(), hearts, coins: nCoins, nitro: nitroT, mag: magT, shield: shieldOn ? shieldT : 0, combo: comboT > 0 ? combo : 0, cp: cpN, biome: biomeAt(me.z), kmh: Math.round(me.fv * 3.6) })
   };
 }

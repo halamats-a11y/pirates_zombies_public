@@ -95,7 +95,7 @@ export const LAPS_OPT = [1, 3, 5];
 export const RIVALS_OPT = [3, 5, 7];
 
 // настройки и выбор игрока — в localStorage
-const DEF = { model: 'oobi', color: 'violet', helmet: 0, track: 'forest', laps: 3, rivals: 7, diff: 'normal', snd: 1, mus: 1, gfx: 'auto', cam: 1 };
+const DEF = { model: 'oobi', color: 'violet', helmet: 0, track: 'forest', laps: 3, rivals: 7, diff: 'normal', snd: 1, mus: 1, gfx: 'auto', cam: 1, tut: 0 };
 export const Save = {
   d: (() => { try { return { ...DEF, ...JSON.parse(localStorage.getItem('kart_save') || '{}') }; } catch (e) { return { ...DEF }; } })(),
   get(k) { return this.d[k]; },

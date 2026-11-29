@@ -208,3 +208,29 @@ body.endless #tl,body.endless #board,body.endless #mm,body.endless #tD{display:n
 .soon.new{background:#27b36a;color:#fff}
 @media (max-height:500px){#etime{font-size:26px}.rules div{padding:5px 9px;font-size:13px}.rules{gap:4px}}
 @media (max-width:600px){#ehud .pill{padding:5px 9px}#etime{font-size:28px;min-width:38px}}
+#ebon{left:10px;top:calc(max(10px,env(safe-area-inset-top)) + 96px);display:none;gap:6px}
+body.endless #ebon{display:flex}
+#ebon .b{background:rgba(20,24,34,.72);border-radius:10px;padding:4px 9px;font-weight:800;font-size:15px;font-variant-numeric:tabular-nums;border:1px solid rgba(255,255,255,.15)}
+#ebon .n{border-color:#5fc8ff;color:#bfeaff}#ebon .s{border-color:#5fd0ff}#ebon .m{border-color:#ff6b8a}
+
+/* обучение */
+#tut{display:none;left:50%;transform:translateX(-50%);top:max(12px,env(safe-area-inset-top));background:rgba(20,24,34,.86);border:2px solid #ffcf33;border-radius:16px;padding:9px 18px 11px;text-align:center;min-width:250px;max-width:min(92vw,460px);transition:border-color .2s,background .2s}
+body.tut #tut{display:block}
+body.tut #board{display:none}
+#tut.ok{border-color:#2fd17a;background:rgba(20,60,40,.9)}
+#tut .tn{display:flex;gap:5px;justify-content:center;margin-bottom:5px}
+#tut .tn i{width:22px;height:5px;border-radius:3px;background:rgba(255,255,255,.2)}
+#tut .tn i.cur{background:#ffcf33}#tut .tn i.on{background:#2fd17a}
+#tut b{display:block;font-size:22px;font-weight:900;font-style:italic}
+#tut span{display:block;font-size:15px;line-height:1.35;margin-top:2px}
+#tut span b{display:inline;font-size:inherit;font-style:normal;color:#ffcf33}
+#tut kbd{display:inline-block;min-width:16px;padding:1px 6px;border-radius:6px;background:#fff;color:#1b1f2a;font:800 13px Rubik,sans-serif;box-shadow:0 2px 0 #9aa0ad}
+#tut .tp{height:6px;border-radius:3px;background:rgba(255,255,255,.15);margin-top:7px;overflow:hidden}
+#tut .tp i{display:block;height:100%;background:#ffcf33;border-radius:3px;transition:width .1s}
+#tut.ok .tp i{background:#2fd17a}
+.tb.hl{border-color:#ffcf33;animation:hlp .7s infinite alternate}
+@keyframes hlp{from{box-shadow:0 0 0 3px rgba(255,207,51,.9)}to{box-shadow:0 0 0 12px rgba(255,207,51,.15)}}
+.btn.tutb{background:#2fd17a;color:#10301f}
+body.tut #msg{top:30%}
+@media (max-width:760px){#tut{top:calc(max(10px,env(safe-area-inset-top)) + 96px);padding:7px 12px 9px;min-width:0;width:88vw}#tut b{font-size:19px}#tut span{font-size:14px}}
+@media (max-height:500px){#tut{top:max(8px,env(safe-area-inset-top));width:auto;max-width:44vw}#tut b{font-size:17px}#tut span{font-size:13px}}

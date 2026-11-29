@@ -82,6 +82,7 @@ function setTrack(id) {
 }
 function raceOpts() {
   const look = { color: Save.get('color'), helmet: Save.get('helmet') };
+  if (ctx === 'tutorial') return { ...look, laps: 1, rivals: 0, diff: 'easy', model: Save.get('model') };
   if (ctx === 'career') {
     const cup = Career.d.cup, L = LEAGUES.find(l => l.id === (cup ? cup.league : Career.d.unlocked)) || LEAGUES[0];
     return { ...look, laps: L.laps, rivals: L.rivals, diff: { skill: L.skill, err: L.err }, model: Career.d.kart, stats: Career.stats(), botStats: L.bot, roster: cup && cup.roster };
@@ -114,7 +115,7 @@ addEventListener('keydown', e => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'race') togglePause(); else if (screenBack) screenBack(); }
   if (e.code === 'KeyM') { Save.set('snd', Save.get('snd') ? 0 : 1); Sound.applyToggles(); muteIcon(); }
-  if (e.code === 'KeyR' && mode === 'race' && !resultsShown) { paused = false; startRace(); }
+  if (e.code === 'KeyR' && mode === 'race' && !resultsShown) { paused = false; if (ctx === 'tutorial') startTutorial(); else startRace(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); for (const k in touchSt) touchSt[k] = false; });
@@ -176,6 +177,7 @@ function endlessHud() {
   $('escore').textContent = money(h.score); $('ecp').textContent = h.next + ' м';
   $('ehearts').innerHTML = [0, 1, 2].map(i => `<i class="${i < h.hearts ? '' : 'off'}">❤</i>`).join('');
   $('ecoins').textContent = h.coins; $('edist').textContent = (h.dist / 1000).toFixed(2) + ' км';
+  $('ebon').innerHTML = (h.nitro > 0 ? `<span class="b n">🚀 ${h.nitro.toFixed(1)}</span>` : '') + (h.shield > 0 ? `<span class="b s">🛡️ ${Math.ceil(h.shield)}</span>` : '') + (h.mag > 0 ? `<span class="b m">🧲 ${Math.ceil(h.mag)}</span>` : '');
   $('ecombo').textContent = h.combo > 1 ? '×' + h.combo : ''; $('ecombo').classList.toggle('on', h.combo > 1);
   $('kmh').textContent = h.kmh;
 }
@@ -251,18 +253,76 @@ function mainMenu() {
     <div class="logo">КАРТ-<span>ГОНКИ</span></div>
     <div class="sub">Гонки на картах · ${TRACKS.length} трассы · до 7 соперников</div>
     <div class="grow"></div>
+    ${Save.get('tut') ? '' : '<button class="btn big tutb" id="b_tut"><span class="ic">🎓</span>Обучение<span class="soon">2 минуты · +300 💰</span></button>'}
     <button class="btn big" id="b_quick"><span class="ic">🏁</span>Быстрая гонка</button>
     <button class="btn alt" id="b_kart"><span class="ic">🎨</span>Мой карт</button>
     <button class="btn alt" id="b_career"><span class="ic">🏆</span>Карьера${Career.d.money ? `<span class="soon">💰 ${money(Career.d.money)}</span>` : ''}</button>
     <button class="btn alt" id="b_endless"><span class="ic">🛣️</span>Бесконечная дорога${EndlessRec.get().score ? `<span class="soon">🏆 ${money(EndlessRec.get().score)}</span>` : '<span class="soon new">новое</span>'}</button>
-    <button class="btn alt" id="b_set"><span class="ic">⚙️</span>Настройки</button>
+    ${Save.get('tut') ? '<div class="row2"><button class="btn alt" id="b_tut"><span class="ic">🎓</span>Обучение</button><button class="btn alt" id="b_set"><span class="ic">⚙️</span>Настройки</button></div>' : '<button class="btn alt" id="b_set"><span class="ic">⚙️</span>Настройки</button>'}
     <div class="tiny">Модели: Kenney.nl (CC0)</div>`);
+  $('b_tut').onclick = startTutorial;
   $('b_quick').onclick = () => { toQuick(); quickMenu(); };
   $('b_kart').onclick = () => { toQuick(); garage(mainMenu); };
   $('b_career').onclick = () => careerMenu();
   $('b_set').onclick = () => settings(mainMenu);
   $('b_endless').onclick = () => toEndless();
 }
+// ================== обучение ==================
+// Один круг по Лесному кольцу без соперников. Шаг засчитывается, только когда игрок реально это сделал.
+const TUT = [
+  { t: 'Газ', d: IS_TOUCH ? 'Держи зелёную кнопку <b>ГАЗ</b>' : 'Держи <kbd>W</kbd> или <kbd>↑</kbd>', btn: ['tG'], need: 'spd', goal: 50 },
+  { t: 'Руль', d: IS_TOUCH ? 'Кнопки <b>←</b> <b>→</b> слева — держись дороги' : '<kbd>A</kbd> <kbd>D</kbd> или <kbd>←</kbd> <kbd>→</kbd> — держись дороги', btn: ['tL', 'tR'], need: 'steerT', goal: 1.2 },
+  { t: 'Тормоз', d: IS_TOUCH ? 'Перед крутым поворотом жми <b>ТОРМ</b>' : 'Перед крутым поворотом тормози: <kbd>S</kbd> или <kbd>↓</kbd>', btn: ['tB'], need: 'brkT', goal: 0.4 },
+  { t: 'Дрифт', d: IS_TOUCH ? 'В повороте зажми <b>ДРИФТ</b> и рули — карт пойдёт боком' : 'В повороте зажми <kbd>Пробел</kbd> и рули — карт пойдёт боком', btn: ['tD'], need: 'driftT', goal: 0.7 },
+  { t: 'Финиш', d: 'Доедь круг до арки <b>СТАРТ • ФИНИШ</b>', btn: [], need: null }
+];
+let tut = null;
+function startTutorial() {
+  ctx = 'tutorial'; setTrack('forest'); newRace();
+  tut = { i: 0, v: { spd: 0, steerT: 0, brkT: 0, driftT: 0 }, wait: 0, done: 0, offHint: false };
+  document.body.classList.add('tut'); startRace(); tutDraw();
+}
+function tutDraw(ok) {
+  const st = TUT[tut.i], el = $('tut'), p = st.need ? clamp(tut.v[st.need] / st.goal, 0, 1) : 0;
+  el.className = 'hud' + (ok ? ' ok' : '');
+  el.innerHTML = `<div class="tn">${TUT.map((_, k) => `<i class="${k < tut.i || (ok && k === tut.i) ? 'on' : k === tut.i ? 'cur' : ''}"></i>`).join('')}</div>
+    <b>${ok ? '✓ ' : ''}${st.t}</b><span>${ok ? 'Отлично!' : st.d}</span>${st.need ? `<div class="tp"><i style="width:${(ok ? 1 : p) * 100}%"></i></div>` : ''}`;
+  document.querySelectorAll('.tb').forEach(b => b.classList.toggle('hl', !ok && st.btn.includes(b.id)));
+}
+function tutTick(dt) {
+  if (!tut || race.state !== 'race') return;
+  const me = race.me, inp = me.inp || {}, st = TUT[tut.i], v = tut.v;
+  if (me.off && !tut.offHint && Math.abs(me.fv) > 8) { tut.offHint = true; flash('На траве карт медленный — возвращайся на асфальт'); }
+  if (tut.wait > 0) { tut.wait -= dt; if (tut.wait <= 0) { tut.i++; for (const k in v) v[k] = 0; tutDraw(); } return; }
+  if (!st.need) return;
+  v.spd = Math.abs(me.fv) * 3.6;
+  if (inp.steer && Math.abs(me.fv) > 5) v.steerT += dt;
+  if (inp.brk && me.fv > 8) v.brkT += dt;
+  if (me.drift) v.driftT += dt;
+  if (v[st.need] >= st.goal) { tut.done++; tut.wait = 1.1; tutDraw(true); Sound.blip(880, 0.1, 'square', 0.2); Sound.blip(1320, 0.15, 'square', 0.2, 0.1); }
+  else tutDraw();
+}
+function tutEnd() { tut = null; document.body.classList.remove('tut'); document.querySelectorAll('.tb.hl').forEach(b => b.classList.remove('hl')); }
+function tutResults(r) {
+  const done = tut ? tut.done : 4; tutEnd();
+  const first = !Save.get('tut');
+  if (first) { Save.set('tut', 1); Career.d.money += 300; Career.save(); }
+  screen('tutd', `<div class="place">🎓</div><h1>Обучение пройдено!</h1><h2>Круг за ${fmt(r.time)} · освоено приёмов: ${done} из 4</h2>
+    ${first ? '<div class="prize big">Подарок в карьеру: 💰 +300</div>' : ''}
+    <div class="rules">
+      <div><span>🏆</span><p><b>Карьера</b> — кубки, деньги, покупка и прокачка картов</p></div>
+      <div><span>🏁</span><p><b>Быстрая гонка</b> — любая трасса, сложность и число соперников</p></div>
+      <div><span>🛣️</span><p><b>Бесконечная дорога</b> — трафик, таймер и бонусы</p></div>
+      <div><span>💡</span><p>Застрял — держи ${IS_TOUCH ? 'ТОРМ' : 'S'}, поедешь назад. ${IS_TOUCH ? '' : 'R — перезапуск, Esc — пауза.'}</p></div>
+    </div>
+    <button class="btn" id="b_career">🏆 В карьеру</button>
+    <div class="row2"><button class="btn alt" id="b_again">Ещё раз</button><button class="btn alt" id="b_menu">В меню</button></div>`, null, true);
+  Sound.fanfare(true);
+  $('b_career').onclick = () => { leaveRace(); careerMenu(); };
+  $('b_again').onclick = startTutorial;
+  $('b_menu').onclick = toMenu;
+}
+
 // ================== бесконечная дорога ==================
 let endlessLoading = false;
 async function toEndless() {
@@ -294,6 +354,7 @@ function endlessMenu() {
       <div><span>⏱️</span><p>Время тикает — успей до <b>чекпоинта</b>, он добавит секунд</p></div>
       <div><span>🚗</span><p>Обгоняй <b>впритирку</b> — очки и комбо</p></div>
       <div><span>❤️</span><p>Три аварии — и заезд окончен</p></div>
+      <div><span>🎁</span><p>Коробки: <b>нитро</b> (таран!), <b>щит</b>, <b>магнит</b> или <b>+время</b></p></div>
       <div><span>🪙</span><p>Монеты идут в деньги <b>карьеры</b></p></div>
     </div>
     <div class="mykart"><img src="${kartThumb(Career.d.kart, myHex(), HELMETS[Save.get('helmet')])}" alt=""><div><b>${m.name}</b> <small style="opacity:.6">из карьеры</small>${statBars(Career.stats())}</div></div>
@@ -525,7 +586,7 @@ function cupFinal(L, fin) {
 }
 // выйти из заезда в меню без перехода на другой экран
 function leaveRace() {
-  mode = 'menu'; paused = false; resultsShown = false;
+  tutEnd(); mode = 'menu'; paused = false; resultsShown = false;
   document.body.classList.remove('racing'); Sound.silence();
   $('big').classList.remove('on'); $('msg').classList.remove('on');
   clearFx(); newRace(); cam.orbit = 0;
@@ -583,7 +644,7 @@ function togglePause() {
     Sound.silence();
     screen('pause', `<h1>Пауза</h1><h2>${race.isEndless ? 'Бесконечная дорога · ' + (race.hud().dist / 1000).toFixed(2) + ' км' : track.name + ' · круг ' + clamp(race.me.lap, 1, race.LAPS) + ' из ' + race.LAPS}</h2>
       <button class="btn" id="b_res">Продолжить</button><button class="btn alt" id="b_rst">Заново</button><button class="btn alt" id="b_set">Настройки</button><button class="btn alt" id="b_menu">Выйти в меню</button>`, togglePause, true);
-    $('b_res').onclick = togglePause; $('b_rst').onclick = () => { paused = false; newRace(); startRace(); };
+    $('b_res').onclick = togglePause; $('b_rst').onclick = () => { paused = false; if (ctx === 'tutorial') return startTutorial(); newRace(); startRace(); };
     $('b_set').onclick = () => settings(() => { paused = false; togglePause(); });
     $('b_menu').onclick = toMenu;
   } else { ui.innerHTML = ''; screenName = ''; screenBack = null; last = performance.now(); }
@@ -593,13 +654,15 @@ function toMenu() {
   document.body.classList.remove('racing'); Sound.silence();
   $('big').classList.remove('on'); $('msg').classList.remove('on');
   clearFx(); newRace(); cam.orbit = 0;
-  if (ctx === 'career') careerMenu(); else if (ctx === 'endless') endlessMenu(); else mainMenu();
+  if (ctx === 'tutorial') { tutEnd(); toQuick(); mainMenu(); }
+  else if (ctx === 'career') careerMenu(); else if (ctx === 'endless') endlessMenu(); else mainMenu();
 }
 function showResults(r) {
   if (mode !== 'race') return;
   resultsShown = true;
   if (ctx === 'career') return careerResults(r);
   if (ctx === 'endless') return endlessResults(r);
+  if (ctx === 'tutorial') return tutResults(r);
   const rec = Records.submit(track.id, r.laps, r.time, r.bestLap);
   const best = Records.best(track.id, r.laps), bestLap = Records.lap(track.id);
   const winner = r.rows[0];
@@ -629,6 +692,7 @@ function effects(dt) {
         skidMark(x, z, c.h); if (Math.random() < 0.35) puff(x, z, rnd(-1, 1), rnd(-1, 1), false);
       }
     }
+    if (c.nitro) for (const sd of [-0.45, 0.45]) puff(c.x - sh * 1.9 + ch * sd, c.z - ch * 1.9 - sh * sd, -sh * 4 + rnd(-1, 1), -ch * 4 + rnd(-1, 1), true);
     if (c.off && Math.abs(c.fv) > 10 && Math.random() < 0.25) puff(c.x - sh * 1.8, c.z - ch * 1.8, 0, 0, false);
   }
   for (const p of SMOKE) {
@@ -647,6 +711,7 @@ function frame(now) {
     if (mode === 'race') {
       const steps = Math.ceil(dt / (1 / 120)), h = dt / steps, tb = window.RACE_TURBO || 1;
       for (let i = 0; i < steps * tb; i++) race.update(h, playerInput);
+      if (ctx === 'tutorial') tutTick(dt * tb);
       effects(dt);
       const me = race.me, sp01 = clamp(Math.abs(me.fv || 0) / MAXV, 0, 1.3);
       Sound.engine(sp01, me.inp ? me.inp.thr : 0, me.skid ? clamp(Math.hypot(me.vx, me.vz) / 25, 0.4, 1) : 0);
@@ -688,5 +753,5 @@ addEventListener('keydown', () => Sound.init(), { once: true });
   if (reopen === 'settings') settings(mainMenu); else mainMenu();
   requestAnimationFrame(frame);
   $('loading').style.opacity = 0; setTimeout(() => $('loading').remove(), 450);
-  window.GAME = { renderer, snapCamera, careerMenu, get ctx() { return ctx; }, Career, get race() { return race; }, get mode() { return mode; }, keys, touchSt, startRace, toMenu, setTrack, newRace, toEndless, get screen() { return screenName; } };
+  window.GAME = { renderer, snapCamera, careerMenu, get ctx() { return ctx; }, Career, get race() { return race; }, get mode() { return mode; }, keys, touchSt, startRace, toMenu, setTrack, newRace, toEndless, startTutorial, get tut() { return tut; }, get screen() { return screenName; } };
 })();
