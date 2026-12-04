@@ -1,6 +1,6 @@
 # Карт-гонки
 
-Играть: https://halamats-a11y.github.io/pirates_zombies_public/
+Играть: https://halamats-a11y.github.io/gonka/
 
 Режимы: быстрая гонка, карьера, бесконечная дорога.
 
